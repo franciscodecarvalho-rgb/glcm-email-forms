@@ -60,6 +60,10 @@ export default function Temas() {
   const [ativo, setAtivo] = useState(true);
   const [termos, setTermos] = useState<string[]>([]);
   const [novoTermo, setNovoTermo] = useState("");
+  const [previaRubricas, setPreviaRubricas] = useState<RubricaDataLake[] | null>(null);
+  const [previaTotal, setPreviaTotal] = useState(0);
+  const [testandoPrevia, setTestandoPrevia] = useState(false);
+  const [erroPrevia, setErroPrevia] = useState<string | null>(null);
 
   const [temaParaExcluir, setTemaParaExcluir] = useState<Tema | null>(null);
 
@@ -96,6 +100,9 @@ export default function Temas() {
     setAtivo(true);
     setTermos([]);
     setNovoTermo("");
+    setPreviaRubricas(null);
+    setPreviaTotal(0);
+    setErroPrevia(null);
     setEditorAberto(true);
   };
 
@@ -106,7 +113,32 @@ export default function Temas() {
     setAtivo(tema.ativo);
     setTermos(tema.tema_termos.map((t) => t.termo));
     setNovoTermo("");
+    setPreviaRubricas(null);
+    setPreviaTotal(0);
+    setErroPrevia(null);
     setEditorAberto(true);
+  };
+
+  const testarTermosPrevia = async () => {
+    const listaTermos = deduplicarTermos(termos);
+    if (!listaTermos.some((t) => !t.trim().startsWith("-"))) {
+      toast.error("Informe ao menos um termo de inclusão para testar");
+      return;
+    }
+    setTestandoPrevia(true);
+    setErroPrevia(null);
+    try {
+      const { dados, total } = await buscarRubricasDataLake(listaTermos, 20, 0);
+      setPreviaRubricas(dados);
+      setPreviaTotal(total);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Erro ao testar termos no DataLake 2.0";
+      setErroPrevia(msg);
+      setPreviaRubricas([]);
+      setPreviaTotal(0);
+    } finally {
+      setTestandoPrevia(false);
+    }
   };
 
   const adicionarTermo = () => {
@@ -124,7 +156,9 @@ export default function Temas() {
     const nomeLimpo = nome.replace(/\s+/g, " ").trim();
     if (!nomeLimpo) return toast.error("Informe o nome do tema");
     const listaTermos = deduplicarTermos(termos);
-    if (listaTermos.length === 0) return toast.error("Informe ao menos um termo de inclusão");
+    if (listaTermos.length === 0 || !listaTermos.some((t) => !t.trim().startsWith("-"))) {
+      return toast.error("Informe ao menos um termo de inclusão");
+    }
 
     setSalvando(true);
     try {
@@ -353,12 +387,12 @@ export default function Temas() {
               <Label htmlFor="tema-ativo">Tema ativo (disponível para filtros)</Label>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="tema-termo">Termos de inclusão (palavras-chave)</Label>
+              <Label htmlFor="tema-termo">Termos de inclusão e regras</Label>
               <div className="flex gap-2">
                 <Input
                   id="tema-termo"
                   value={novoTermo}
-                  placeholder="Ex.: periculosidade"
+                  placeholder="Ex.: periculosidade, assist + saude, -estorno"
                   onChange={(e) => setNovoTermo(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -370,24 +404,69 @@ export default function Temas() {
                 <Button type="button" variant="outline" onClick={adicionarTermo}>Adicionar</Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Dica: Digite o termo e pressione Enter ou clique em Adicionar.
+                Dica: A busca ignora acentos e pontos. Use <strong>+</strong> para exigir duas palavras juntas (ex.: <code>assist + saude</code>) e <strong>-</strong> no início para excluir (ex.: <code>-estorno</code>).
               </p>
               <div className="flex flex-wrap gap-1 pt-1">
                 {termos.length === 0 ? (
                   <span className="text-xs text-muted-foreground">Nenhum termo adicionado. Informe ao menos um.</span>
                 ) : (
-                  termos.map((t) => (
-                    <Badge key={t} variant="secondary" className="gap-1">
-                      {t}
-                      <button
-                        type="button"
-                        aria-label={`Remover termo ${t}`}
-                        onClick={() => setTermos((prev) => prev.filter((x) => x !== t))}
+                  termos.map((t) => {
+                    const ehExclusao = t.trim().startsWith("-");
+                    return (
+                      <Badge
+                        key={t}
+                        variant={ehExclusao ? "destructive" : "secondary"}
+                        className="gap-1"
                       >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))
+                        {ehExclusao ? `Excluir: ${t.trim().slice(1)}` : t}
+                        <button
+                          type="button"
+                          aria-label={`Remover termo ${t}`}
+                          onClick={() => setTermos((prev) => prev.filter((x) => x !== t))}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    );
+                  })
+                )}
+              </div>
+              <div className="pt-2 space-y-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={testarTermosPrevia}
+                  disabled={testandoPrevia || termos.length === 0}
+                >
+                  <Search className="mr-1.5 h-3.5 w-3.5" />
+                  {testandoPrevia ? "Testando no DataLake 2.0…" : "Testar termos no DataLake 2.0"}
+                </Button>
+                {erroPrevia && <p className="text-xs text-destructive">{erroPrevia}</p>}
+                {previaRubricas !== null && !erroPrevia && (
+                  <div className="rounded-md border bg-muted/30 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">
+                        Prévia: {previaTotal} rubrica(s) encontrada(s)
+                      </span>
+                      {previaTotal > 100 && (
+                        <span className="text-[11px] text-amber-700 font-medium">
+                          Resultado amplo — refine com + ou -
+                        </span>
+                      )}
+                    </div>
+                    {previaRubricas.length === 0 ? (
+                      <p className="text-muted-foreground">Nenhuma rubrica encontrada para estes termos.</p>
+                    ) : (
+                      <ul className="max-h-36 overflow-y-auto space-y-1 text-[11px] text-muted-foreground">
+                        {previaRubricas.slice(0, 15).map((r, idx) => (
+                          <li key={`${r.codigo}-${idx}`} className="truncate">
+                            <span className="font-mono text-foreground">{r.codigo ?? "—"}</span> · {r.descricao}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

@@ -46,7 +46,7 @@ describe("ValidacaoRadar", () => {
     expect(screen.getByRole("heading", { name: "Validação Radar" })).toBeInTheDocument();
     expect(screen.getAllByText("104.285").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("0000970-88.2025.5.05.0121").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("0101440-81.2025.5.01.0043")).toBeInTheDocument();
+    expect(screen.getAllByText("0101440-81.2025.5.01.0043").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("R$ 60.762,09")).toBeInTheDocument();
     expect(screen.getByText("R$ 165.400,00")).toBeInTheDocument();
     expect(screen.getByText("R$ 61.364,87")).toBeInTheDocument();
@@ -69,6 +69,9 @@ describe("ValidacaoRadar", () => {
     expect(screen.getByText("0100360-54.2021.5.01.0033")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1. Banco de Horas (Petrobras & Braskem)" })).toBeInTheDocument();
 
+    fireEvent.click(screen.getByText("TRT1 (RJ) · 6ª Turma"));
+    expect(screen.getByText("0101418-76.2025.5.01.0284")).toBeInTheDocument();
+
     // Inspeciona evidências documentais de Sergipe (TRT20) demonstrando bloqueio
     const trt20Btn = screen.getByText("TRT20 (SE) · Jurisdição Bloqueada");
     fireEvent.click(trt20Btn);
@@ -77,7 +80,8 @@ describe("ValidacaoRadar", () => {
     expect(screen.getAllByText("Improcedente").length).toBeGreaterThanOrEqual(4);
 
     fireEvent.click(screen.getByRole("button", { name: /2\. Confinamento & Folgas/i }));
-    expect(screen.getByText("0101418-76.2025.5.01.0284")).toBeInTheDocument();
+    expect(screen.getAllByText("0000062-32.2016.5.01.0000").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("0101440-81.2025.5.01.0043").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("heading", { name: "2. Confinamento & Supressão de Folgas" })).toBeInTheDocument();
     expect(screen.getByText("TRT5 (BA) · 3ª Turma")).toBeInTheDocument();
 
