@@ -14,7 +14,7 @@ import { ptBR } from "date-fns/locale";
 
 import { CasoFlagBadge } from "@/components/CasoFlagBadge";
 import { Badge } from "@/components/ui/badge";
-import { encontrarRubricasAlerta } from "@/lib/alertas-rubricas";
+import { CODIGOS_ALERTA, encontrarRubricasAlerta } from "@/lib/alertas-rubricas";
 
 type Caso = {
   id: string;
@@ -27,29 +27,71 @@ type Caso = {
   mesclado_at: string | null;
   possivel_duplicata_de: string | null;
   cliente_recorrente_ref: string | null;
-  contracheques?: {
-    id: string;
-    itens_contracheque?: { codigo: string | null; descricao: string | null; referencia: number | null; valor: number | null }[];
-  }[];
 };
+
+const CASOS_POR_LOTE_DE_RUBRICAS = 25;
+const FILTRO_CODIGOS_ALERTA = CODIGOS_ALERTA.map((codigo) => `codigo.like.*${codigo}*`).join(",");
 
 export default function Dashboard() {
   const [casos, setCasos] = useState<Caso[]>([]);
+  const [estadoCasos, setEstadoCasos] = useState<"carregando" | "ok" | "erro">("carregando");
+  const [tentativa, setTentativa] = useState(0);
+  const [rubricasPorCaso, setRubricasPorCaso] = useState<Record<string, string[] | null>>({});
+  const [carregandoRubricas, setCarregandoRubricas] = useState(false);
   const [filter, setFilter] = useState<"all" | CasoStatus>("all");
   const nav = useNavigate();
 
   useEffect(() => {
-    let ignore = false;
-    supabase
-      .from("casos")
-      .select("id, importacao_concluida, created_at, status, origem, nome_cliente, mesclado_em, mesclado_at, possivel_duplicata_de, cliente_recorrente_ref, contracheques(id, itens_contracheque(codigo, descricao, referencia, valor))")
-      .eq("importacao_concluida", true)
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (error) toast.error("Erro ao carregar casos");
-        if (!ignore && data) setCasos(data as Caso[]);
-      });
+    const controller = new AbortController();
+    const { signal } = controller;
 
+    async function carregarCasos() {
+      setEstadoCasos("carregando");
+      const { data, error } = await supabase
+        .from("casos")
+        .select("id, importacao_concluida, created_at, status, origem, nome_cliente, mesclado_em, mesclado_at, possivel_duplicata_de, cliente_recorrente_ref")
+        .eq("importacao_concluida", true)
+        .order("created_at", { ascending: false })
+        .abortSignal(signal);
+
+      if (signal.aborted) return;
+      if (error) {
+        setEstadoCasos("erro");
+        return;
+      }
+
+      const lista = data ?? [];
+      const ids = lista.filter((caso) => !caso.mesclado_em).map((caso) => caso.id);
+      setCasos(lista);
+      setEstadoCasos("ok");
+      setRubricasPorCaso({});
+      setCarregandoRubricas(ids.length > 0);
+
+      for (let inicio = 0; inicio < ids.length; inicio += CASOS_POR_LOTE_DE_RUBRICAS) {
+        const lote = ids.slice(inicio, inicio + CASOS_POR_LOTE_DE_RUBRICAS);
+        const { data: linhas, error: erroRubricas } = await supabase
+          .from("casos")
+          .select("id, contracheques(id, itens_contracheque(codigo))")
+          .in("id", lote)
+          .or(FILTRO_CODIGOS_ALERTA, { referencedTable: "contracheques.itens_contracheque" })
+          .abortSignal(signal);
+        if (signal.aborted) return;
+
+        const resultado: Record<string, string[] | null> = {};
+        for (const id of lote) resultado[id] = erroRubricas ? null : [];
+        for (const caso of linhas ?? []) {
+          resultado[caso.id] = encontrarRubricasAlerta(caso.contracheques).map((rubrica) => rubrica.codigo);
+        }
+        setRubricasPorCaso((anteriores) => ({ ...anteriores, ...resultado }));
+      }
+      setCarregandoRubricas(false);
+    }
+
+    void carregarCasos();
+    return () => controller.abort();
+  }, [tentativa]);
+
+  useEffect(() => {
     const ch = supabase
       .channel("casos-rt")
       .on("postgres_changes", { event: "*", schema: "public", table: "casos" }, (payload) => {
@@ -76,12 +118,12 @@ export default function Dashboard() {
             });
           }
         } else if (payload.eventType === "DELETE") {
-          setCasos((prev) => prev.filter((c) => c.id !== (payload.old as any).id));
+          setCasos((prev) => prev.filter((c) => c.id !== payload.old.id));
         }
       })
       .subscribe();
 
-    return () => { ignore = true; supabase.removeChannel(ch); };
+    return () => { void supabase.removeChannel(ch); };
   }, [nav]);
 
   const cancelar = async (id: string) => {
@@ -111,7 +153,7 @@ export default function Dashboard() {
 
         <div className="mb-4 flex items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground" />
-          <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
+          <Select value={filter} onValueChange={(v) => setFilter(v as "all" | CasoStatus)}>
             <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os status</SelectItem>
@@ -120,7 +162,7 @@ export default function Dashboard() {
               ))}
             </SelectContent>
           </Select>
-          <span className="text-sm text-muted-foreground">{filtered.length} caso(s)</span>
+          {estadoCasos === "ok" && <span className="text-sm text-muted-foreground">{filtered.length} caso(s)</span>}
         </div>
 
         <div className="rounded-lg border bg-card">
@@ -137,11 +179,24 @@ export default function Dashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 && (
+              {estadoCasos === "carregando" && filtered.length === 0 && (
+                <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground" role="status">Carregando casos…</TableCell></TableRow>
+              )}
+              {estadoCasos === "erro" && (
+                <TableRow>
+                  <TableCell colSpan={7} className="py-10 text-center">
+                    <p role="alert" className="mb-3 text-destructive">Não foi possível carregar os casos.</p>
+                    <Button variant="outline" onClick={() => setTentativa((atual) => atual + 1)}>
+                      Tentar novamente
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )}
+              {estadoCasos === "ok" && filtered.length === 0 && (
                 <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Nenhum caso encontrado.</TableCell></TableRow>
               )}
               {filtered.map((c) => {
-                const rubricasEncontradas = encontrarRubricasAlerta(c.contracheques);
+                const rubricas = rubricasPorCaso[c.id];
                 return (
                 <TableRow key={c.id} className="cursor-pointer" onClick={() => nav(`/casos/${c.id}`)}>
                   <TableCell className="font-mono text-xs">{c.id.slice(0, 8)}</TableCell>
@@ -157,11 +212,13 @@ export default function Dashboard() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {rubricasEncontradas.length === 0
-                        ? <span className="text-muted-foreground">—</span>
-                        : rubricasEncontradas.map((r) => (
-                          <Badge key={r.codigo} variant="destructive">{r.codigo}</Badge>
-                        ))}
+                      {rubricas?.length ? rubricas.map((codigo) => (
+                        <Badge key={codigo} variant="destructive">{codigo}</Badge>
+                      )) : (
+                        <span className="text-muted-foreground">
+                          {rubricas === null ? "Indisponíveis" : rubricas === undefined && carregandoRubricas ? "Carregando…" : "—"}
+                        </span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>

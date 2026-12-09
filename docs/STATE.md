@@ -74,6 +74,12 @@ NONE
 
 ## Last Verified
 
+Correção local na lista de Casos: a consulta inicial carrega os dados dos casos
+confirmados. Os alertas de rubricas são consultados em lotes separados, e uma
+falha na lista oferece nova tentativa em vez de exibir um total de zero. O
+contrato da consulta básica respondeu a uma verificação HTTP sem dados de
+clientes. A validação com sessão autenticada em produção depende da publicação.
+
 Em 29/10/2026, correção localizada de tipagem: o cliente de Temas declara o
 contrato de `excluir_tema` já versionado na migration, sem editar tipos gerados;
 a função de exclusão de casos cancelados usa o tipo explícito do cliente para
