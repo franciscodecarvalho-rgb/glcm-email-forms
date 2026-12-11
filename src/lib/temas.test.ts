@@ -54,6 +54,25 @@ describe("descricaoCorrespondeAosTermos", () => {
   it("não trata curinga digitado como coringa", () => {
     expect(descricaoCorrespondeAosTermos("banco de horas", ["banco%horas"])).toBe(false);
   });
+
+  it("ignora acentos e pontuação de abreviações", () => {
+    expect(
+      descricaoCorrespondeAosTermos("CONTRIBUIÇÃO ASSIST. MULTIDISCIPLINAR DE SAÚDE", [
+        "assistencia",
+        "assist multidisciplinar",
+        "contribuicao + saude",
+      ]),
+    ).toBe(true);
+  });
+
+  it("suporta combinação E (+) e exclusão (-)", () => {
+    const regras = ["ams", "assist + saude", "-estorno", "-petros"];
+    expect(descricaoCorrespondeAosTermos("CONTRIB. AMS", regras)).toBe(true);
+    expect(descricaoCorrespondeAosTermos("ASSISTENCIA MEDICA SAUDE", regras)).toBe(true);
+    expect(descricaoCorrespondeAosTermos("ASSISTENCIA ALIMENTACAO", regras)).toBe(false);
+    expect(descricaoCorrespondeAosTermos("ESTORNO CONTRIB. AMS", regras)).toBe(false);
+    expect(descricaoCorrespondeAosTermos("CONTRIB. PETROS SAUDE", regras)).toBe(false);
+  });
 });
 
 describe("montarFiltroDescricao", () => {

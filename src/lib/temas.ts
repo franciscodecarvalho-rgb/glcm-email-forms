@@ -34,9 +34,46 @@ export type RubricaDataLake = {
   ocorrencias?: number | null;
 };
 
-/** Normaliza um termo: minúsculas, espaços repetidos colapsados, sem bordas. */
+/** Normaliza um termo: sem acentos, minúsculas, espaços repetidos colapsados, sem bordas. */
 export function normalizarTermo(valor: string | null | undefined): string {
-  return (valor ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return (valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Normaliza texto de descrição para busca, removendo pontuação separadora (pontos, barras, vírgulas). */
+export function normalizarTextoBusca(valor: string | null | undefined): string {
+  return normalizarTermo(valor)
+    .replace(/[.,;/()[\]]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type RegraTermo = {
+  tipo: "incluir" | "excluir";
+  tokens: string[];
+};
+
+/**
+ * Interpreta um termo de tema:
+ * - Começando com `-` (ex.: `-estorno`): regra de exclusão (NOT)
+ * - Com `+` (ex.: `assist + saude`): exige todos os tokens na mesma rubrica (AND)
+ * - Simples (ex.: `ams`): exige o termo na rubrica
+ */
+export function parsearTermoRegra(termo: string): RegraTermo | null {
+  const bruto = (termo ?? "").trim();
+  if (!bruto) return null;
+  const ehExclusao = bruto.startsWith("-") && bruto.length > 1;
+  const corpo = ehExclusao ? bruto.slice(1) : bruto;
+  const tokens = corpo
+    .split("+")
+    .map((p) => normalizarTextoBusca(p))
+    .filter((p) => p.length > 0);
+  if (tokens.length === 0) return null;
+  return { tipo: ehExclusao ? "excluir" : "incluir", tokens };
 }
 
 /** Dois termos são equivalentes quando suas formas normalizadas coincidem. */
@@ -63,19 +100,29 @@ export function escaparCuringas(termo: string): string {
 }
 
 /**
- * Verificação local da regra: a descrição contém literalmente algum dos termos.
- * Usada nos testes e como conferência do resultado vindo do banco.
+ * Verificação local da regra:
+ * - A descrição deve satisfazer ao menos uma regra de inclusão (OR entre regras, AND entre tokens `+`),
+ * - E não pode satisfazer nenhuma regra de exclusão (`-`).
  */
 export function descricaoCorrespondeAosTermos(
   descricao: string | null | undefined,
   termos: string[],
 ): boolean {
-  const alvo = normalizarTermo(descricao);
+  const alvo = normalizarTextoBusca(descricao);
   if (!alvo) return false;
-  return termos.some((termo) => {
-    const t = normalizarTermo(termo);
-    return t.length > 0 && alvo.includes(t);
-  });
+
+  const regras = termos
+    .map(parsearTermoRegra)
+    .filter((r): r is RegraTermo => r !== null);
+
+  const inclusoes = regras.filter((r) => r.tipo === "incluir");
+  if (inclusoes.length === 0) return false;
+
+  const exclusoes = regras.filter((r) => r.tipo === "excluir");
+  const bateuExclusao = exclusoes.some((r) => r.tokens.every((tk) => alvo.includes(tk)));
+  if (bateuExclusao) return false;
+
+  return inclusoes.some((r) => r.tokens.every((tk) => alvo.includes(tk)));
 }
 
 /**
@@ -155,6 +202,22 @@ export async function buscarRubricasDataLake(
     return { dados: [], total: 0 };
   }
 
+  const temRegrasAvancadas = termosLimpos.some(
+    (t) => t.trim().startsWith("-") || t.includes("+"),
+  );
+  const termosConsulta = temRegrasAvancadas
+    ? deduplicarTermos(
+        termosLimpos
+          .map(parsearTermoRegra)
+          .filter((r): r is RegraTermo => r !== null && r.tipo === "incluir")
+          .map((r) => r.tokens[0]),
+      )
+    : termosLimpos;
+
+  if (termosConsulta.length === 0) {
+    return { dados: [], total: 0 };
+  }
+
   const resposta = await fetch(HISTORICO_PONTE_URL, {
     method: "POST",
     headers: {
@@ -164,7 +227,7 @@ export async function buscarRubricasDataLake(
     body: JSON.stringify({
       acao: "rubricas",
       versao: "v2",
-      temas: [{ tema: "Consulta", termos: termosLimpos }],
+      temas: [{ tema: "Consulta", termos: termosConsulta }],
       limit,
       offset,
     }),
@@ -185,7 +248,10 @@ export async function buscarRubricasDataLake(
     throw new Error(r?.motivo ?? "Consulta de rubricas indisponível no DataLake 2.0");
   }
 
-  const dados = r.dados ?? [];
-  const total = Number(dados[0]?.total_linhas ?? 0);
+  const brutos = r.dados ?? [];
+  const dados = temRegrasAvancadas
+    ? brutos.filter((item) => descricaoCorrespondeAosTermos(item.descricao, termosLimpos))
+    : brutos;
+  const total = temRegrasAvancadas ? dados.length : Number(brutos[0]?.total_linhas ?? 0);
   return { dados, total };
 }
