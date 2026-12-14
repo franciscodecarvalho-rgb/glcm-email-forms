@@ -92,9 +92,29 @@ function sanitizarRubricas(valor: unknown) {
   return saida;
 }
 
+const UFS_VALIDAS = new Set([
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+  "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+  "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+  "__SEM_UF__",
+]);
+
 function sanitizarLista(valor: unknown): string[] | null {
   if (!Array.isArray(valor)) return null;
   const lista = valor.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
+  return lista.length > 0 ? lista : null;
+}
+
+function sanitizarUfs(valor: unknown): string[] | null {
+  if (!Array.isArray(valor)) return null;
+  const lista = Array.from(
+    new Set(
+      valor
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => x.trim().toUpperCase())
+        .filter((x) => UFS_VALIDAS.has(x)),
+    ),
+  );
   return lista.length > 0 ? lista : null;
 }
 
@@ -149,12 +169,14 @@ Deno.serve(async (req) => {
     const rpc = tabelaAcoes[acao];
     if (!rpc) return json({ error: "Ação inválida" }, 400);
 
+    const ufs = sanitizarUfs(body?.ufs);
     const params: Record<string, unknown> = {
       p_temas: sanitizarTemas(body?.temas),
       p_rubricas: sanitizarRubricas(body?.rubricas),
       p_empresas: sanitizarLista(body?.empresas),
       p_de: sanitizarCompetencia(body?.de),
       p_ate: sanitizarCompetencia(body?.ate),
+      ...(ufs && versao === "v2" ? { p_ufs: ufs } : {}),
     };
     if (acao === "opcoes_empresa") {
       params.p_busca = texto(body?.busca);
@@ -165,6 +187,7 @@ Deno.serve(async (req) => {
       delete params.p_empresas;
       delete params.p_de;
       delete params.p_ate;
+      delete params.p_ufs;
     } else if (acao !== "total_geral" && acao !== "totais_tema") {
       params.p_limit = inteiro(body?.limit, 50, 500);
       params.p_offset = inteiro(body?.offset, 0, 1_000_000);

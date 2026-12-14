@@ -37,6 +37,7 @@ export type FiltrosRelatorio = {
   temas: string[];
   rubricas: RubricaSelecionada[];
   empresas: EmpresaSelecionada[];
+  ufs: string[];
   de: string | null;
   ate: string | null;
   origem: EscopoOrigem;
@@ -63,6 +64,7 @@ export const FILTROS_INICIAIS: FiltrosRelatorio = {
   temas: [],
   rubricas: [],
   empresas: [],
+  ufs: [],
   de: null,
   ate: null,
   origem: "casos",
@@ -434,17 +436,28 @@ export function deduplicarLancamentos<T extends Record<string, unknown>>(itens: 
 }
 
 /**
- * Deduplica registros de pessoas/clientes na listagem pelo identificador canônico.
+ * Deduplica registros de pessoas/clientes na listagem pelo identificador canônico,
+ * preservando a UF caso apenas um dos registros duplicados a contenha.
  */
 export function deduplicarPessoas<T extends Record<string, unknown>>(pessoas: T[]): T[] {
-  const vistos = new Set<string>();
+  const porId = new Map<string, T>();
   const saida: T[] = [];
 
   for (const p of pessoas) {
     const id = String(p.pessoa_id ?? p.caso_id ?? p.pessoa_cpf ?? "").trim();
-    if (!id || !vistos.has(id)) {
-      if (id) vistos.add(id);
+    if (!id) {
       saida.push(p);
+      continue;
+    }
+    const existente = porId.get(id);
+    if (!existente) {
+      porId.set(id, p);
+      saida.push(p);
+    } else if (!existente.pessoa_uf && p.pessoa_uf) {
+      const atualizado = { ...existente, pessoa_uf: p.pessoa_uf };
+      porId.set(id, atualizado);
+      const idx = saida.indexOf(existente);
+      if (idx >= 0) saida[idx] = atualizado;
     }
   }
 

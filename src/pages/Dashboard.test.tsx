@@ -25,6 +25,7 @@ const caso = {
   status: "concluido",
   origem: "manual",
   nome_cliente: "Cliente de teste",
+  endereco: { estado: "Bahia" },
   mesclado_em: null,
   mesclado_at: null,
   possivel_duplicata_de: null,
@@ -37,6 +38,9 @@ function abrirDashboard() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+  HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
   buscarCasos.mockResolvedValue({ data: [caso], error: null });
   buscarRubricas.mockResolvedValue({ data: [], error: null });
   select.mockImplementation((colunas: string) => colunas.includes("contracheques(")
@@ -90,5 +94,37 @@ describe("Lista de casos", () => {
     expect(await screen.findByText("Nenhum caso encontrado.")).toBeInTheDocument();
     expect(screen.getByText("0 caso(s)")).toBeInTheDocument();
     await waitFor(() => expect(buscarRubricas).not.toHaveBeenCalled());
+  });
+
+  it("exibe a coluna UF normalizada e filtra por UF e sem UF informada", async () => {
+    buscarCasos.mockResolvedValue({
+      data: [
+        { ...caso, id: "caso-ba", nome_cliente: "Cliente Bahia", endereco: { estado: "Bahia" } },
+        { ...caso, id: "caso-sp", nome_cliente: "Cliente SP", endereco: { estado: "sp" } },
+        { ...caso, id: "caso-sem-uf", nome_cliente: "Cliente Sem UF", endereco: null },
+      ],
+      error: null,
+    });
+    abrirDashboard();
+
+    expect(await screen.findByText("Cliente Bahia")).toBeInTheDocument();
+    expect(screen.getByText("BA")).toBeInTheDocument();
+    expect(screen.getByText("SP")).toBeInTheDocument();
+    expect(screen.getByText("3 caso(s)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Filtrar por UF"));
+    fireEvent.click(await screen.findByRole("option", { name: "SP" }));
+
+    expect(screen.getByText("Cliente SP")).toBeInTheDocument();
+    expect(screen.queryByText("Cliente Bahia")).toBeNull();
+    expect(screen.queryByText("Cliente Sem UF")).toBeNull();
+    expect(screen.getByText("1 caso(s)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Filtrar por UF"));
+    fireEvent.click(await screen.findByRole("option", { name: "Sem UF informada" }));
+
+    expect(screen.getByText("Cliente Sem UF")).toBeInTheDocument();
+    expect(screen.queryByText("Cliente SP")).toBeNull();
+    expect(screen.getByText("1 caso(s)")).toBeInTheDocument();
   });
 });

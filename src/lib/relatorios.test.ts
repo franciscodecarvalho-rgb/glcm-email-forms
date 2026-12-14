@@ -288,16 +288,18 @@ describe("deduplicação canônica de lançamentos e pessoas", () => {
     expect(resultado.map((l) => l.competencia)).toEqual(["12/2021", "11/2024", "01/2025", "sem competência"]);
   });
 
-  it("deduplica pessoas pelo identificador único", () => {
+  it("deduplica pessoas pelo identificador único e preserva UF quando disponível", () => {
     const pessoas = [
-      { pessoa_id: "cpf:02334085502", pessoa_nome: "EDSON SANTOS SENA" },
-      { pessoa_id: "cpf:02334085502", pessoa_nome: "EDSON SANTOS SENA" },
-      { pessoa_id: "cpf:11122233344", pessoa_nome: "OUTRO CLIENTE" },
+      { pessoa_id: "cpf:02334085502", pessoa_nome: "EDSON SANTOS SENA", pessoa_uf: null },
+      { pessoa_id: "cpf:02334085502", pessoa_nome: "EDSON SANTOS SENA", pessoa_uf: "BA" },
+      { pessoa_id: "cpf:11122233344", pessoa_nome: "OUTRO CLIENTE", pessoa_uf: "SP" },
     ];
 
     const resultado = deduplicarPessoas(pessoas);
     expect(resultado).toHaveLength(2);
     expect(resultado[0].pessoa_id).toBe("cpf:02334085502");
+    expect(resultado[0].pessoa_uf).toBe("BA");
     expect(resultado[1].pessoa_id).toBe("cpf:11122233344");
+    expect(resultado[1].pessoa_uf).toBe("SP");
   });
 });

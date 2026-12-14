@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, FolderOpen, X, Filter } from "lucide-react";
+import { Plus, FolderOpen, X, Filter, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppHeader } from "@/components/AppHeader";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -15,6 +15,7 @@ import { ptBR } from "date-fns/locale";
 import { CasoFlagBadge } from "@/components/CasoFlagBadge";
 import { Badge } from "@/components/ui/badge";
 import { CODIGOS_ALERTA, encontrarRubricasAlerta } from "@/lib/alertas-rubricas";
+import { extrairUfEndereco, UF_SEM_INFORMACAO, type UfSigla } from "@/lib/uf";
 
 type Caso = {
   id: string;
@@ -23,6 +24,7 @@ type Caso = {
   status: string;
   origem: string;
   nome_cliente: string | null;
+  endereco?: unknown;
   mesclado_em: string | null;
   mesclado_at: string | null;
   possivel_duplicata_de: string | null;
@@ -39,6 +41,7 @@ export default function Dashboard() {
   const [rubricasPorCaso, setRubricasPorCaso] = useState<Record<string, string[] | null>>({});
   const [carregandoRubricas, setCarregandoRubricas] = useState(false);
   const [filter, setFilter] = useState<"all" | CasoStatus>("all");
+  const [ufFilter, setUfFilter] = useState<"all" | typeof UF_SEM_INFORMACAO | UfSigla>("all");
   const nav = useNavigate();
 
   useEffect(() => {
@@ -49,7 +52,7 @@ export default function Dashboard() {
       setEstadoCasos("carregando");
       const { data, error } = await supabase
         .from("casos")
-        .select("id, importacao_concluida, created_at, status, origem, nome_cliente, mesclado_em, mesclado_at, possivel_duplicata_de, cliente_recorrente_ref")
+        .select("id, importacao_concluida, created_at, status, origem, nome_cliente, endereco, mesclado_em, mesclado_at, possivel_duplicata_de, cliente_recorrente_ref")
         .eq("importacao_concluida", true)
         .order("created_at", { ascending: false })
         .abortSignal(signal);
@@ -132,8 +135,35 @@ export default function Dashboard() {
   };
 
   // Oculta casos que foram mesclados em outros (continuam acessíveis pelo redirect)
-  const visiveis = casos.filter((c) => !c.mesclado_em);
-  const filtered = filter === "all" ? visiveis : visiveis.filter((c) => c.status === filter);
+  const visiveis = useMemo(() => casos.filter((c) => !c.mesclado_em), [casos]);
+  const { ufsDisponiveis, temSemUf } = useMemo(() => {
+    const ufs = new Set<UfSigla>();
+    let semUf = false;
+    for (const c of visiveis) {
+      const uf = extrairUfEndereco(c.endereco);
+      if (uf) ufs.add(uf);
+      else semUf = true;
+    }
+    return {
+      ufsDisponiveis: Array.from(ufs).sort(),
+      temSemUf: semUf,
+    };
+  }, [visiveis]);
+
+  const filtered = useMemo(() => {
+    return visiveis.filter((c) => {
+      if (filter !== "all" && c.status !== filter) return false;
+      if (ufFilter !== "all") {
+        const uf = extrairUfEndereco(c.endereco);
+        if (ufFilter === UF_SEM_INFORMACAO) {
+          if (uf !== null) return false;
+        } else if (uf !== ufFilter) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [visiveis, filter, ufFilter]);
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -151,15 +181,26 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="mb-4 flex items-center gap-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground" />
           <Select value={filter} onValueChange={(v) => setFilter(v as "all" | CasoStatus)}>
-            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-64" aria-label="Filtrar por status"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os status</SelectItem>
               {STATUS_ORDER.map((s) => (
                 <SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <MapPin className="ml-1 h-4 w-4 text-muted-foreground" />
+          <Select value={ufFilter} onValueChange={(v) => setUfFilter(v as "all" | typeof UF_SEM_INFORMACAO | UfSigla)}>
+            <SelectTrigger className="w-48" aria-label="Filtrar por UF"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as UFs</SelectItem>
+              {ufsDisponiveis.map((uf) => (
+                <SelectItem key={uf} value={uf}>{uf}</SelectItem>
+              ))}
+              {temSemUf && <SelectItem value={UF_SEM_INFORMACAO}>Sem UF informada</SelectItem>}
             </SelectContent>
           </Select>
           {estadoCasos === "ok" && <span className="text-sm text-muted-foreground">{filtered.length} caso(s)</span>}
@@ -172,6 +213,7 @@ export default function Dashboard() {
                 <TableHead className="w-[110px]">ID</TableHead>
                 <TableHead>Criado em</TableHead>
                 <TableHead>Cliente</TableHead>
+                <TableHead className="w-[80px]">UF</TableHead>
                 <TableHead>Origem</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Rubricas Encontradas</TableHead>
@@ -180,11 +222,11 @@ export default function Dashboard() {
             </TableHeader>
             <TableBody>
               {estadoCasos === "carregando" && filtered.length === 0 && (
-                <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground" role="status">Carregando casos…</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground" role="status">Carregando casos…</TableCell></TableRow>
               )}
               {estadoCasos === "erro" && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center">
+                  <TableCell colSpan={8} className="py-10 text-center">
                     <p role="alert" className="mb-3 text-destructive">Não foi possível carregar os casos.</p>
                     <Button variant="outline" onClick={() => setTentativa((atual) => atual + 1)}>
                       Tentar novamente
@@ -193,15 +235,19 @@ export default function Dashboard() {
                 </TableRow>
               )}
               {estadoCasos === "ok" && filtered.length === 0 && (
-                <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Nenhum caso encontrado.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Nenhum caso encontrado.</TableCell></TableRow>
               )}
               {filtered.map((c) => {
                 const rubricas = rubricasPorCaso[c.id];
+                const uf = extrairUfEndereco(c.endereco);
                 return (
                 <TableRow key={c.id} className="cursor-pointer" onClick={() => nav(`/casos/${c.id}`)}>
                   <TableCell className="font-mono text-xs">{c.id.slice(0, 8)}</TableCell>
                   <TableCell>{format(new Date(c.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}</TableCell>
                   <TableCell>{c.nome_cliente ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell>
+                    {uf ? <Badge variant="outline" className="font-mono text-xs">{uf}</Badge> : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
                   <TableCell><span className="text-xs uppercase tracking-wide text-muted-foreground">{c.origem}</span></TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">

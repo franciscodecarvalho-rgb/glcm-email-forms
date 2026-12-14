@@ -12,6 +12,7 @@ import {
   Filter,
   Layers,
   Loader2,
+  MapPin,
   Plus,
   RotateCcw,
   Search,
@@ -47,6 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { deduplicarTermos, salvarTemaMotor } from "@/lib/temas";
+import { normalizarUf, rotuloUf, UF_SEM_INFORMACAO, UFS_BRASIL } from "@/lib/uf";
 import { exportarExtracaoDataLake, type LinhaExtracaoPessoa } from "@/lib/exportarExcel";
 import {
   acaoViavel,
@@ -167,6 +169,8 @@ export default function RelatoriosV2() {
   // Combobox popovers
   const [popoverTemasAberto, setPopoverTemasAberto] = useState(false);
   const [buscaTemaPopover, setBuscaTemaPopover] = useState("");
+  const [popoverUfsAberto, setPopoverUfsAberto] = useState(false);
+  const [buscaUfPopover, setBuscaUfPopover] = useState("");
   const [popoverEmpresasAberto, setPopoverEmpresasAberto] = useState(false);
   const [buscaEmpresa, setBuscaEmpresa] = useState("");
   const [opcoesEmpresa, setOpcoesEmpresa] = useState<Fonte<EmpresaSelecionada>>({ estado: "ok", dados: [] });
@@ -303,6 +307,7 @@ export default function RelatoriosV2() {
       p_empresas: empresasPorOrigem(filtros.empresas, "casos"),
       p_de: filtros.de,
       p_ate: filtros.ate,
+      ...(filtros.ufs.length > 0 ? { p_ufs: filtros.ufs } : {}),
     };
   }, [temas, filtros]);
 
@@ -314,8 +319,9 @@ export default function RelatoriosV2() {
       de: payload.p_de,
       ate: payload.p_ate,
       busca_cliente: buscaClienteDebounced.trim() || null,
+      ...(filtros.ufs.length > 0 ? { ufs: filtros.ufs } : {}),
     }),
-    [payload, filtros.empresas, buscaClienteDebounced],
+    [payload, filtros.empresas, filtros.ufs, buscaClienteDebounced],
   );
 
   const usaCasos = filtros.origem !== "historico";
@@ -464,8 +470,9 @@ export default function RelatoriosV2() {
     return linhasVisiveis.filter((l) => {
       const nome = rotuloPessoa(txt(l.pessoa_nome)).toLowerCase();
       const cpf = txt(l.pessoa_cpf)?.replace(/\D/g, "") ?? "";
+      const uf = (normalizarUf(txt(l.pessoa_uf)) ?? "").toLowerCase();
       const emp = rotuloEmpresaModelo(txt(l.empresa) ?? txt(l.empresa_nome)).toLowerCase();
-      return nome.includes(q) || cpf.includes(q) || emp.includes(q);
+      return nome.includes(q) || cpf.includes(q) || uf === q || emp.includes(q);
     });
   }, [linhasVisiveis, buscaClienteLocal]);
 
@@ -537,6 +544,7 @@ export default function RelatoriosV2() {
     cacheLancamentosRef.current.clear();
     setRascunho({ ...FILTROS_INICIAIS });
     setBuscaEmpresa("");
+    setBuscaUfPopover("");
     setBuscaClienteLocal("");
     setBuscaClienteDebounced("");
     setPagina(0);
@@ -670,6 +678,24 @@ export default function RelatoriosV2() {
   const limparTemas = () => {
     setRascunho((p) => ({ ...p, temas: [] }));
   };
+
+  const alternarUf = (uf: string) => {
+    setRascunho((p) => ({
+      ...p,
+      ufs: p.ufs.includes(uf) ? p.ufs.filter((u) => u !== uf) : [...p.ufs, uf],
+    }));
+  };
+
+  const limparUfs = () => {
+    setRascunho((p) => ({ ...p, ufs: [] }));
+  };
+
+  const ufsFiltradasPopover = useMemo(() => {
+    const opcoes: string[] = [...UFS_BRASIL, UF_SEM_INFORMACAO];
+    if (!buscaUfPopover.trim()) return opcoes;
+    const q = buscaUfPopover.toLowerCase().trim();
+    return opcoes.filter((u) => rotuloUf(u).toLowerCase().includes(q));
+  }, [buscaUfPopover]);
 
   const temasFiltradosPopover = useMemo(() => {
     if (!buscaTemaPopover.trim()) return temas;
@@ -916,7 +942,7 @@ export default function RelatoriosV2() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {/* COMBOBOX OPÇÃO 1: TEMAS JURÍDICOS (MULTI-SELECT ESCALÁVEL 3 A 300+ TEMAS) */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-foreground">Temas Jurídicos</Label>
@@ -1075,6 +1101,106 @@ export default function RelatoriosV2() {
                   />
                 </div>
               </div>
+
+              {/* COMBOBOX UF DO CLIENTE (MULTI-SELECT) */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-foreground flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-muted-foreground" /> UF do Cliente
+                </Label>
+                <Popover open={popoverUfsAberto} onOpenChange={setPopoverUfsAberto}>
+                  <PopoverTrigger asChild>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Filtrar por UF do Cliente"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setPopoverUfsAberto((prev) => !prev);
+                        }
+                      }}
+                      className="flex min-h-[40px] w-full cursor-pointer items-center justify-between rounded-md border bg-background px-3 py-1.5 text-sm hover:bg-accent/5"
+                    >
+                      <div className="flex flex-wrap gap-1.5">
+                        {rascunho.ufs.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">Todas as UFs</span>
+                        ) : rascunho.ufs.length <= 2 ? (
+                          rascunho.ufs.map((u) => (
+                            <Badge key={u} variant="secondary" className="gap-1 py-0 text-xs">
+                              {rotuloUf(u)}
+                              <X
+                                className="h-3 w-3 cursor-pointer hover:text-destructive"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  alternarUf(u);
+                                }}
+                              />
+                            </Badge>
+                          ))
+                        ) : (
+                          <>
+                            <Badge variant="secondary" className="gap-1 py-0 text-xs">
+                              {rotuloUf(rascunho.ufs[0])}
+                              <X
+                                className="h-3 w-3 cursor-pointer hover:text-destructive"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  alternarUf(rascunho.ufs[0]);
+                                }}
+                              />
+                            </Badge>
+                            <Badge variant="outline" className="text-xs">
+                              +{rascunho.ufs.length - 1} selecionadas
+                            </Badge>
+                          </>
+                        )}
+                      </div>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground opacity-50" />
+                    </div>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-64 p-3" align="start">
+                    <div className="space-y-2">
+                      <Input
+                        placeholder="Buscar UF..."
+                        value={buscaUfPopover}
+                        onChange={(e) => setBuscaUfPopover(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                      <div className="max-h-52 overflow-y-auto space-y-1 pr-1">
+                        {ufsFiltradasPopover.length === 0 ? (
+                          <p className="py-4 text-center text-xs text-muted-foreground">Nenhuma UF encontrada</p>
+                        ) : (
+                          ufsFiltradasPopover.map((u) => {
+                            const selecionada = rascunho.ufs.includes(u);
+                            return (
+                              <label
+                                key={u}
+                                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-accent transition-colors"
+                              >
+                                <Checkbox
+                                  checked={selecionada}
+                                  onCheckedChange={() => alternarUf(u)}
+                                  className="h-4 w-4"
+                                />
+                                <span className="flex-1 font-medium">{rotuloUf(u)}</span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                      <div className="flex items-center justify-end border-t pt-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={limparUfs}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          Limpar UFs
+                        </button>
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>
 
             {/* TAGS DE EMPRESAS SELECIONADAS */}
@@ -1120,6 +1246,7 @@ export default function RelatoriosV2() {
               </div>
               <span className="text-xs text-muted-foreground">
                 {filtros.temas.length === 0 ? "Todos os temas" : `${filtros.temas.length} temas selecionados`}
+                {filtros.ufs.length > 0 && ` · ${filtros.ufs.length} UF(s)`}
               </span>
             </div>
           </CardContent>
@@ -1346,6 +1473,7 @@ export default function RelatoriosV2() {
                       <>
                         <TableHead className="text-xs font-semibold">Cliente</TableHead>
                         <TableHead className="text-xs font-semibold">CPF</TableHead>
+                        <TableHead className="w-[70px] text-center text-xs font-semibold">UF</TableHead>
                         <TableHead className="text-xs font-semibold">Empresa</TableHead>
                         <TableHead className="text-xs font-semibold">Temas Abrangidos</TableHead>
                         <TableHead className="text-center text-xs font-semibold">Meses</TableHead>
@@ -1378,7 +1506,7 @@ export default function RelatoriosV2() {
                 <TableBody>
                   {!consultou ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="py-16 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="py-16 text-center text-sm text-muted-foreground">
                         <Filter className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
                         <p className="font-semibold text-foreground text-sm">Aguardando definição de filtros</p>
                         <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
@@ -1389,14 +1517,14 @@ export default function RelatoriosV2() {
                     </TableRow>
                   ) : carregando ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="py-12 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="py-12 text-center text-sm text-muted-foreground">
                         <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-primary" />
                         Carregando registros apurados…
                       </TableCell>
                     </TableRow>
                   ) : linhasFiltradasLocal.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="py-12 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="py-12 text-center text-sm text-muted-foreground">
                         Nenhum registro encontrado para os filtros e critérios informados.
                       </TableCell>
                     </TableRow>
@@ -1436,6 +1564,15 @@ export default function RelatoriosV2() {
                               </TableCell>
                               <TableCell className="font-mono text-xs text-foreground">
                                 {txt(l.pessoa_cpf) ?? "—"}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {normalizarUf(txt(l.pessoa_uf)) ? (
+                                  <Badge variant="outline" className="font-mono text-xs">
+                                    {normalizarUf(txt(l.pessoa_uf))}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
                               </TableCell>
                               <TableCell>
                                 <Badge variant="secondary" className="text-xs font-normal">
