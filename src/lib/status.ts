@@ -36,7 +36,7 @@ export const STATUS_ORDER: CasoStatus[] = [
 // Tipos com template .docx (upload na página Templates). A planilha de
 // cálculo NÃO entra aqui: é gerada como .xlsx com fórmulas, sem template.
 export const TEMPLATE_TIPOS = [
-  { id: "peticao_ir_sobre_hra", label: "Petição — IR sobre HRA (Tema 306)" },
+  { id: "peticao_ir_sobre_hra", label: "Petição — IR sobre HRA" },
   { id: "peticao_contribuicao_extraordinaria", label: "Petição — Contribuição Extraordinária" },
   { id: "peticao_horas_extras", label: "Petição — Horas Extras" },
   { id: "peticao_supressao_folgas", label: "Petição — Supressão de Folgas" },
@@ -68,6 +68,7 @@ export const PECA_LABELS: Record<string, string> = {
   declaracao_pobreza: "Declaração de Pobreza",
   planilha: "Planilha de Cálculo (Excel)",
   planilha_codigos: "Planilha — Códigos 1513 (Excel)",
+  planilha_codigos_ppsp: "Planilha — Códigos PPSP (Excel)",
   planilha_contrib_extra: "Planilha — Contribuição Extraordinária (Excel)",
   contracheques_unificados: "Contracheques Unificados (PDF)",
 };

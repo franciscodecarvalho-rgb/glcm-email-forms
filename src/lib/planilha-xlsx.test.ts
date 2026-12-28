@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   agregarBancoHorasPorCompetencia,
+  agregarCodigosPpspPorCompetencia,
   agregarContribExtraPorCompetencia,
   montarArquivosPlanilhaBancoHorasXlsx,
+  montarArquivosPlanilhaCodigosPpspXlsx,
   montarArquivosPlanilhaContribExtraXlsx,
   montarArquivosPlanilhaXlsx,
   ordenarPorCompetencia,
@@ -340,12 +342,12 @@ describe("planilha IR sobre Contribuição Extraordinária", () => {
 
   it("agrega por competência usando valor absoluto e ordem cronológica", () => {
     expect(agregarContribExtraPorCompetencia(contracheques, itens)).toEqual([
-      { competencia: "01/2024", valor: 200 },
-      { competencia: "03/2024", valor: 150.5 },
+      { competencia: "01/2024", ppsp6060: 0, ppspR2021_6070: 200, ppspR2022_6072: 0, decimoTerceiro2018: 0, valor: 200 },
+      { competencia: "03/2024", ppsp6060: 150.5, ppspR2021_6070: 0, ppspR2022_6072: 0, decimoTerceiro2018: 0, valor: 150.5 },
     ]);
   });
 
-  it("monta a planilha em B:E com aba Plan1, título mesclado e IR de 27,5%", () => {
+  it("monta a planilha em B:H com aba Plan1, título mesclado e IR de 27,5%", () => {
     const arquivos = montarArquivosPlanilhaContribExtraXlsx(
       "FULANO",
       agregarContribExtraPorCompetencia(contracheques, itens),
@@ -353,10 +355,13 @@ describe("planilha IR sobre Contribuição Extraordinária", () => {
     const sheet = arquivos["xl/worksheets/sheet1.xml"];
     expect(arquivos["xl/workbook.xml"]).toContain('name="Plan1"');
     expect(sheet).toContain("PLANILHA — FULANO — IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA");
-    expect(sheet).toContain('<mergeCell ref="B1:E1"/>');
-    expect(sheet).toContain("CONTR. EXTRAORDINÁRIA");
-    expect(sheet).toContain("ROUND(C3*0.275,2)");
-    expect(sheet).toContain("SUM(E3:E4)");
+    expect(sheet).toContain('<mergeCell ref="B1:H1"/>');
+    expect(sheet).toContain("CONTRIB. EXTRA PPSP (6060)");
+    expect(sheet).toContain("CONTRIB. EXTRA PPSP-R 2021 (6070)");
+    expect(sheet).toContain("CONTRIB. EXTRA PPSP-R 2022 (6072)");
+    expect(sheet).toContain("13 ° CONTRIBUIÇÃO. EXTRAORDINÁRIA PPSP 2018");
+    expect(sheet).toContain("ROUND(SUM(C3:F3)*G3,2)");
+    expect(sheet).toContain("SUM(H3:H4)");
     expect(sheet).toContain('<c r="B3" t="inlineStr" s="6"><is><t xml:space="preserve">01/2024');
   });
 });
@@ -370,7 +375,9 @@ describe("fallback Petrobras sem familia_hra", () => {
         { contracheque_id: "a", codigo: "6060", tipo: "desconto", valor: 100, descricao: "CONTRIB EXTRAORDINARIA PPSP-R" },
         { contracheque_id: "a", codigo: "6070", tipo: "desconto", valor: 50.5, descricao: "Contribuição Extra PPSP" },
       ]),
-    ).toEqual([{ competencia: "05/2024", valor: 150.5 }]);
+    ).toEqual([
+      { competencia: "05/2024", ppsp6060: 100, ppspR2021_6070: 50.5, ppspR2022_6072: 0, decimoTerceiro2018: 0, valor: 150.5 },
+    ]);
   });
 
   it("mantém 6050 fora e ignora descrições/tipos que não se encaixam", () => {
@@ -393,12 +400,13 @@ describe("contribuição extraordinária: rubricas de 13º e normalização de c
   ];
 
   it.each(descricoes)("inclui '%s' como desconto mesmo sem familia_hra", (descricao) => {
-    expect(
-      agregarContribExtraPorCompetencia(
-        [{ id: "a", competencia: "05/2024" }],
-        [{ contracheque_id: "a", codigo: "9999", tipo: "desconto", valor: 100, descricao }],
-      ),
-    ).toEqual([{ competencia: "05/2024", valor: 100 }]);
+    const res = agregarContribExtraPorCompetencia(
+      [{ id: "a", competencia: "05/2024" }],
+      [{ contracheque_id: "a", codigo: "9999", tipo: "desconto", valor: 100, descricao }],
+    );
+    expect(res).toHaveLength(1);
+    expect(res[0].competencia).toBe("05/2024");
+    expect(res[0].valor).toBe(100);
   });
 
   it.each(descricoes)("ignora '%s' quando não for desconto", (descricao) => {
@@ -444,8 +452,8 @@ describe("contribuição extraordinária: rubricas de 13º e normalização de c
         ],
       ),
     ).toEqual([
-      { competencia: "01/2021", valor: 25 },
-      { competencia: "06/2025", valor: 11.5 },
+      { competencia: "01/2021", ppsp6060: 5, ppspR2021_6070: 0, ppspR2022_6072: 0, decimoTerceiro2018: 20, valor: 25 },
+      { competencia: "06/2025", ppsp6060: 11.5, ppspR2021_6070: 0, ppspR2022_6072: 0, decimoTerceiro2018: 0, valor: 11.5 },
     ]);
   });
 
@@ -456,5 +464,41 @@ describe("contribuição extraordinária: rubricas de 13º e normalização de c
         [{ contracheque_id: "a", tipo: "desconto", valor: 10, descricao: "OUTRA RUBRICA" }],
       ),
     ).toEqual([]);
+  });
+});
+
+describe("planilha códigos PPSP (6060, 6070, 6072) restrita a Petrobras e Petros", () => {
+  const contracheques = [
+    { id: "p1", competencia: "02/2025", modelo_origem: "petrobras" },
+    { id: "p2", competencia: "02/2025", modelo_origem: "petros" },
+    { id: "b1", competencia: "02/2025", modelo_origem: "braskem" },
+  ];
+  const itens = [
+    { contracheque_id: "p1", codigo: "6060", tipo: "desconto", valor: 120, descricao: "CONTRIB EXTRAORDINARIA PPSP", familia_hra: "contrib_extra" },
+    { contracheque_id: "p1", codigo: "6070", tipo: "desconto", valor: 80, descricao: "CONTRIB EXTRAORDINARIA PPSP-R", familia_hra: "contrib_extra" },
+    { contracheque_id: "p2", codigo: "6072", tipo: "desconto", valor: 50, descricao: "CONTRIB EXTRAORDINARIA PPSP-R 2022", familia_hra: "contrib_extra" },
+    { contracheque_id: "b1", codigo: "6060", tipo: "desconto", valor: 999, descricao: "CONTRIB EXTRAORDINARIA PPSP", familia_hra: "contrib_extra" },
+  ];
+
+  it("lê somente contracheques Petrobras e Petros na ação PPSP", () => {
+    const linhas = agregarCodigosPpspPorCompetencia(contracheques, itens);
+    expect(linhas).toEqual([
+      { competencia: "02/2025", origem: "Petrobras", c6060: 120, c6070: 80, c6072: 0, total: 200 },
+      { competencia: "02/2025", origem: "Petros", c6060: 0, c6070: 0, c6072: 50, total: 50 },
+    ]);
+
+    const arquivos = montarArquivosPlanilhaCodigosPpspXlsx("FULANO", linhas);
+    const sheet = arquivos["xl/worksheets/sheet1.xml"];
+    expect(sheet).toContain("CÓDIGOS DE RUBRICAS PPSP (6060, 6070, 6072)");
+    expect(sheet).toContain("SUM(D3:F3)");
+    expect(sheet).toContain("SUM(G3:G4)");
+    expect(sheet).not.toContain("999");
+  });
+
+  it("filtra apenas Petrobras e Petros quando somentePetrobrasPetros está ativo", () => {
+    const linhas = agregarContribExtraPorCompetencia(contracheques, itens, { somentePetrobrasPetros: true });
+    expect(linhas).toEqual([
+      { competencia: "02/2025", ppsp6060: 120, ppspR2021_6070: 80, ppspR2022_6072: 50, decimoTerceiro2018: 0, valor: 250 },
+    ]);
   });
 });

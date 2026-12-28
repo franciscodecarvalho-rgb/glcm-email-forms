@@ -106,6 +106,7 @@ export const NOME_ARQUIVO_TIPO: Record<string, string> = {
   termo_lgpd_glcm: "Termo LGPD GLCM",
   termo_lgpd_polkowski: "Termo LGPD Polkowski",
   planilha_codigos: "Planilha Códigos 1513",
+  planilha_codigos_ppsp: "Planilha Códigos PPSP",
   contracheques_unificados: "Contracheques Unificados",
 };
 

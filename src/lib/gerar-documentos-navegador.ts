@@ -3,8 +3,10 @@ import { montarVariaveisCaso } from "./caso-variaveis";
 import { selecionarPecas, nomeArquivoGerado } from "./modelos-documentos";
 import {
   agregarBancoHorasPorCompetencia,
+  agregarCodigosPpspPorCompetencia,
   agregarContribExtraPorCompetencia,
   montarArquivosPlanilhaBancoHorasXlsx,
+  montarArquivosPlanilhaCodigosPpspXlsx,
   montarArquivosPlanilhaContribExtraXlsx,
   montarArquivosPlanilhaXlsx,
 } from "./planilha-xlsx";
@@ -183,7 +185,10 @@ export async function gerarDocumentosNoNavegador(
   const itens = (caso.contracheques_extraidos ?? []).flatMap((contra) => contra.itens_contracheque ?? []);
   const ehContribExtra = caso.tipo_acao === "contribuicao_extraordinaria";
   const principal = ehContribExtra
-    ? montarArquivosPlanilhaContribExtraXlsx(caso.nome_cliente ?? "", agregarContribExtraPorCompetencia(caso.contracheques_extraidos, itens))
+    ? montarArquivosPlanilhaContribExtraXlsx(
+        caso.nome_cliente ?? "",
+        agregarContribExtraPorCompetencia(caso.contracheques_extraidos, itens, { somentePetrobrasPetros: true }),
+      )
     : montarArquivosPlanilhaXlsx(caso.nome_cliente ?? "", linhasHra);
   const nomePrincipal = ehContribExtra
     ? `PLANILHA — ${caso.nome_cliente ?? ""} — IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA.xlsx`
@@ -191,6 +196,16 @@ export async function gerarDocumentosNoNavegador(
   const pathPrincipal = `${caso.id}/planilha-${baseNome}.xlsx`;
   await subirArquivo(pathPrincipal, criarXlsx(principal), MIME_XLSX);
   gerados.push({ tipo: "planilha", storage_path: pathPrincipal, nome: nomePrincipal });
+
+  if (ehContribExtra) {
+    const linhasPpsp = agregarCodigosPpspPorCompetencia(caso.contracheques_extraidos, itens);
+    if (linhasPpsp.length) {
+      const nome = nomeArquivoGerado("planilha_codigos_ppsp", caso.nome_cliente, caso.tipo_acao, "xlsx");
+      const path = `${caso.id}/planilha-codigos-ppsp-${baseNome}.xlsx`;
+      await subirArquivo(path, criarXlsx(montarArquivosPlanilhaCodigosPpspXlsx(caso.nome_cliente ?? "", linhasPpsp)), MIME_XLSX);
+      gerados.push({ tipo: "planilha_codigos_ppsp", storage_path: path, nome });
+    }
+  }
 
   if (caso.tipo_acao === "ir_sobre_hra") {
     const linhasCE = agregarContribExtraPorCompetencia(caso.contracheques_extraidos, itens);

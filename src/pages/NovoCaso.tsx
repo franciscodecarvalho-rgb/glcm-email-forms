@@ -19,10 +19,10 @@ import { toast } from "sonner";
 const PILOTO_CONTRACHEQUES = import.meta.env.VITE_PILOTO_EMPRESA_CONTRACHEQUE === "true";
 
 const TIPOS_ACAO = [
-  { id: "ir_sobre_hra", label: "IR sobre HRA (Tema 306)" },
-  { id: "horas_extras", label: "Horas Extras" },
-  { id: "supressao_folgas", label: "Supressão de Folgas" },
-  { id: "contribuicao_extraordinaria", label: "Contribuição extraordinária" },
+  { id: "ir_sobre_hra", label: "IR Sobre HRA" },
+  { id: "horas_extras", label: "Horas Extras [Banco de Horas]" },
+  { id: "supressao_folgas", label: "Supressão de Folgas [Confinamento]" },
+  { id: "contribuicao_extraordinaria", label: "Contribuição Extraordinária [PPSP]" },
   { id: "tema_324", label: "Tema 324" },
 ];
 const ESCRITORIOS_OPCOES = [

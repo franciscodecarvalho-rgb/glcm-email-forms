@@ -371,6 +371,7 @@ function modelo(texto: string) {
   if(n.includes("elekeiroz"))return "elekeiroz";
   if(n.includes("termobahia")||n.includes("termo bahia"))return "termo_bahia";
   if(n.includes("petroleo brasileiro")||n.includes("petrobras"))return "petrobras";
+  if(n.includes("fundacao petrobras de seguridade social")||/\bpetros\b/.test(n))return "petros";
   if(n.includes("termomacae"))return "termomacae";
   if(n.includes("braskem"))return "braskem";
   if(n.includes("basf"))return "basf";
@@ -480,11 +481,11 @@ function familia(codigo: string, descricao: string, modeloOrigem: string, tipo: 
   // 015 (HRA) e 023 (adicional HRA) só valem como HRA/AHRA em linhas de provento.
   if(["015","023"].includes(codigoNormalizado)&&tipo==="desconto")return null;
   if(codigoNormalizado==="015"&&/\b(?:hrs|horas?)\s*(?:de\s*)?repouso\s*(?:e\s*)?(?:de\s*)?aliment/.test(n))return "hra";
-  // Petrobras: contribuição extraordinária PPSP (aceita pontuação e sufixo PPSP-R).
-  // Só vale para o par código + nomenclatura PPSP, e apenas no modelo petrobras.
-  if(modeloOrigem==="petrobras"&&tipo==="desconto"){
+  // Petrobras e Petros: contribuição extraordinária PPSP (aceita pontuação e sufixo PPSP-R).
+  // Só vale para o par código + nomenclatura PPSP, e apenas nos modelos petrobras/petros.
+  if((modeloOrigem==="petrobras"||modeloOrigem==="petros")&&tipo==="desconto"){
     if(codigoNormalizado==="1489"&&/contrib\W*extra\W*ppsp/.test(n))return "contrib_extra";
-    if(["6060","6070"].includes(codigoNormalizado)&&/contrib\W*extraordinaria\W*ppsp/.test(n))return "contrib_extra";
+    if(["6060","6070","6072"].includes(codigoNormalizado)&&/contrib\W*extraordinaria\W*ppsp/.test(n))return "contrib_extra";
   }
   // Petrobras: "Dif AHRA"/"DI AHRA" e "062A — Dif Adicional HRA" integram AHRA;
   // "Adicional HRA" (exato) é HRA; "Adic HRA Eventual" permanece em adicional_hra.

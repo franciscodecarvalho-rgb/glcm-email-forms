@@ -133,6 +133,7 @@ const NOME_ARQUIVO_TIPO: Record<string, string> = {
   termo_lgpd_glcm: "Termo LGPD GLCM",
   termo_lgpd_polkowski: "Termo LGPD Polkowski",
   planilha_codigos: "Planilha Códigos 1513",
+  planilha_codigos_ppsp: "Planilha Códigos PPSP",
   contracheques_unificados: "Contracheques Unificados",
 };
 
@@ -501,11 +502,19 @@ ${cols}
 // Agrega, por competência, as rubricas classificadas como familia_hra
 // "contrib_extra". Descontos entram pelo valor absoluto (a contribuição é
 // descontada em folha), e competências sem valor não geram linha.
-type LinhaContribExtra = { competencia: string; valor: number };
+type LinhaContribExtra = {
+  competencia: string;
+  valor: number;
+  ppsp6060?: number;
+  ppspR2021_6070?: number;
+  ppspR2022_6072?: number;
+  decimoTerceiro2018?: number;
+};
 type ContrachequeParaContribExtra = {
   id: string;
   competencia?: string | null;
   arquivo_origem?: string | null;
+  modelo_origem?: string | null;
 };
 type ItemParaContribExtra = {
   contracheque_id?: string | null;
@@ -565,25 +574,56 @@ function normalizarCompetenciaCE(label: string): string {
   return label;
 }
 
+type ColunaRubricaCE = "ppsp6060" | "ppspR2021_6070" | "ppspR2022_6072" | "decimoTerceiro2018";
+
+function classificarRubricaCE(item: ItemParaContribExtra): ColunaRubricaCE {
+  const codigo = String(item.codigo ?? "").trim();
+  const desc = normalizarDescricaoCE(item.descricao);
+  if (/\b13\b/.test(desc) || desc.includes("13°") || desc.includes("13º")) return "decimoTerceiro2018";
+  if (codigo === "6070") return "ppspR2021_6070";
+  if (codigo === "6072") return "ppspR2022_6072";
+  return "ppsp6060";
+}
+
 function agregarContribExtraPorCompetencia(
   contracheques: ContrachequeParaContribExtra[] | null | undefined,
   itens: ItemParaContribExtra[] | null | undefined,
+  opcoes?: { somentePetrobrasPetros?: boolean },
 ): LinhaContribExtra[] {
-  const totais = new Map<string, number>();
+  const totais = new Map<
+    string,
+    { ppsp6060: number; ppspR2021_6070: number; ppspR2022_6072: number; decimoTerceiro2018: number; valor: number }
+  >();
   const ordem: string[] = [];
   (contracheques ?? []).forEach((contracheque, indice) => {
+    if (
+      opcoes?.somentePetrobrasPetros &&
+      contracheque.modelo_origem !== "petrobras" &&
+      contracheque.modelo_origem !== "petros"
+    ) {
+      return;
+    }
     const label = normalizarCompetenciaCE(
       contracheque.competencia || contracheque.arquivo_origem || `Contracheque ${indice + 1}`,
     );
-    const soma = (itens ?? [])
-      .filter((item) => item.contracheque_id === contracheque.id && ehContribExtraItem(item))
-      .reduce((total, item) => total + Math.abs(Number(item.valor) || 0), 0);
+    const qualificados = (itens ?? []).filter(
+      (item) => item.contracheque_id === contracheque.id && ehContribExtraItem(item),
+    );
+    const soma = qualificados.reduce((total, item) => total + Math.abs(Number(item.valor) || 0), 0);
     if (soma <= 0) return;
-    if (!totais.has(label)) ordem.push(label);
-    totais.set(label, (totais.get(label) ?? 0) + soma);
+    if (!totais.has(label)) {
+      ordem.push(label);
+      totais.set(label, { ppsp6060: 0, ppspR2021_6070: 0, ppspR2022_6072: 0, decimoTerceiro2018: 0, valor: 0 });
+    }
+    const acc = totais.get(label)!;
+    for (const item of qualificados) {
+      const val = Math.abs(Number(item.valor) || 0);
+      acc[classificarRubricaCE(item)] += val;
+      acc.valor += val;
+    }
   });
   return ordenarPorCompetencia(
-    ordem.map((competencia) => ({ competencia, valor: totais.get(competencia) ?? 0 })),
+    ordem.map((competencia) => ({ competencia, ...totais.get(competencia)! })),
   );
 }
 
@@ -596,20 +636,44 @@ function montarArquivosPlanilhaContribExtraXlsx(
   rows.push(
     `<row r="1" ht="30" customHeight="1"><c r="B1" t="inlineStr" s="4"><is><t xml:space="preserve">${escXml(`PLANILHA — ${nomeCliente} — IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA`)}</t></is></c></row>`,
   );
+  const cabecalhos = [
+    "P. A.",
+    "CONTRIB. EXTRA PPSP (6060)",
+    "CONTRIB. EXTRA PPSP-R 2021 (6070)",
+    "CONTRIB. EXTRA PPSP-R 2022 (6072)",
+    "13 ° CONTRIBUIÇÃO. EXTRAORDINÁRIA PPSP 2018",
+    "ALÍQ. IR",
+    "VALOR (HISTÓRICO)",
+  ];
   rows.push(
-    `<row r="2" ht="18" customHeight="1">${["P. A.", "CONTR. EXTRAORDINÁRIA", "ALÍQ. IR", "VALOR (HISTÓRICO)"]
-      .map((t, i) => tx(`${"BCDE"[i]}2`, t, 5))
+    `<row r="2" ht="18" customHeight="1">${cabecalhos
+      .map((t, i) => tx(`${"BCDEFGH"[i]}2`, t, 5))
       .join("")}</row>`,
   );
 
   let r = 3;
+  let totalIr = 0;
   for (const l of ordenadas) {
+    const temQuebra =
+      l.ppsp6060 !== undefined ||
+      l.ppspR2021_6070 !== undefined ||
+      l.ppspR2022_6072 !== undefined ||
+      l.decimoTerceiro2018 !== undefined;
+    const c6060 = temQuebra ? (l.ppsp6060 ?? 0) : l.valor;
+    const c6070 = l.ppspR2021_6070 ?? 0;
+    const c6072 = l.ppspR2022_6072 ?? 0;
+    const c13 = l.decimoTerceiro2018 ?? 0;
+    const irLinha = Math.round((c6060 + c6070 + c6072 + c13) * 0.275 * 100) / 100;
+    totalIr += irLinha;
     rows.push(
       `<row r="${r}">` +
         tx(`B${r}`, l.competencia, 6) +
-        nm(`C${r}`, l.valor, 7) +
-        `<c r="D${r}" s="8"><v>0.275</v></c>` +
-        fx(`E${r}`, `ROUND(C${r}*0.275,2)`, Math.round(l.valor * 0.275 * 100) / 100, 7) +
+        nm(`C${r}`, c6060, 7) +
+        nm(`D${r}`, c6070, 7) +
+        nm(`E${r}`, c6072, 7) +
+        nm(`F${r}`, c13, 7) +
+        `<c r="G${r}" s="8"><v>0.275</v></c>` +
+        fx(`H${r}`, `ROUND(SUM(C${r}:F${r})*G${r},2)`, irLinha, 7) +
         `</row>`,
     );
     r++;
@@ -622,22 +686,20 @@ function montarArquivosPlanilhaContribExtraXlsx(
       `<row r="${r}">` +
         empty(`B${r}`, 9) +
         empty(`C${r}`, 9) +
-        tx(`D${r}`, "VALOR (HISTÓRICO)", 9) +
-        fx(
-          `E${r}`,
-          `SUM(E${primeira}:E${ultima})`,
-          ordenadas.reduce((s, l) => s + Math.round(l.valor * 0.275 * 100) / 100, 0),
-          10,
-        ) +
+        empty(`D${r}`, 9) +
+        empty(`E${r}`, 9) +
+        empty(`F${r}`, 9) +
+        tx(`G${r}`, "VALOR (HISTÓRICO)", 9) +
+        fx(`H${r}`, `SUM(H${primeira}:H${ultima})`, totalIr, 10) +
         `</row>`,
     );
   }
 
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<cols><col min="1" max="1" width="4" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/><col min="4" max="4" width="18" customWidth="1"/><col min="5" max="5" width="22" customWidth="1"/></cols>
+<cols><col min="1" max="1" width="4" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="3" width="26" customWidth="1"/><col min="4" max="4" width="28" customWidth="1"/><col min="5" max="5" width="28" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/><col min="7" max="7" width="14" customWidth="1"/><col min="8" max="8" width="22" customWidth="1"/></cols>
 <sheetData>${rows.join("")}</sheetData>
-<mergeCells count="1"><mergeCell ref="B1:E1"/></mergeCells>
+<mergeCells count="1"><mergeCell ref="B1:H1"/></mergeCells>
 </worksheet>`;
 
   const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -654,6 +716,143 @@ function montarArquivosPlanilhaContribExtraXlsx(
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  return {
+    "[Content_Types].xml": contentTypes,
+    "_rels/.rels": rels,
+    "xl/workbook.xml": workbook,
+    "xl/_rels/workbook.xml.rels": workbookRels,
+    "xl/styles.xml": ESTILOS_PLANILHA_XLSX,
+    "xl/worksheets/sheet1.xml": sheet,
+  };
+}
+
+const CODIGOS_RUBRICAS_PPSP = ["6060", "6070", "6072"] as const;
+
+type LinhaCodigosPpsp = {
+  competencia: string;
+  origem: string;
+  c6060: number;
+  c6070: number;
+  c6072: number;
+  total: number;
+};
+
+function agregarCodigosPpspPorCompetencia(
+  contracheques: ContrachequeParaContribExtra[] | null | undefined,
+  itens: ItemParaContribExtra[] | null | undefined,
+): LinhaCodigosPpsp[] {
+  const porChave = new Map<string, LinhaCodigosPpsp>();
+  const ordem: string[] = [];
+  (contracheques ?? []).forEach((contracheque, indice) => {
+    if (contracheque.modelo_origem !== "petrobras" && contracheque.modelo_origem !== "petros") return;
+    const origem = contracheque.modelo_origem === "petros" ? "Petros" : "Petrobras";
+    const competencia = normalizarCompetenciaCE(
+      contracheque.competencia || contracheque.arquivo_origem || `Contracheque ${indice + 1}`,
+    );
+    const qualificados = (itens ?? []).filter((item) => {
+      if (item.contracheque_id !== contracheque.id) return false;
+      if (item.tipo !== "desconto") return false;
+      const cod = String(item.codigo ?? "").trim();
+      return (CODIGOS_RUBRICAS_PPSP as readonly string[]).includes(cod);
+    });
+    if (!qualificados.length) return;
+    const chave = `${competencia}::${origem}`;
+    if (!porChave.has(chave)) {
+      ordem.push(chave);
+      porChave.set(chave, { competencia, origem, c6060: 0, c6070: 0, c6072: 0, total: 0 });
+    }
+    const acc = porChave.get(chave)!;
+    for (const item of qualificados) {
+      const cod = String(item.codigo ?? "").trim();
+      const val = Math.abs(Number(item.valor) || 0);
+      if (cod === "6060") acc.c6060 += val;
+      else if (cod === "6070") acc.c6070 += val;
+      else if (cod === "6072") acc.c6072 += val;
+      acc.total += val;
+    }
+  });
+  return ordenarPorCompetencia(ordem.map((k) => porChave.get(k)!).filter((l) => l.total > 0));
+}
+
+function montarArquivosPlanilhaCodigosPpspXlsx(
+  nomeCliente: string,
+  linhas: LinhaCodigosPpsp[],
+): Record<string, string> {
+  const ordenadas = ordenarPorCompetencia((linhas ?? []).filter((l) => l.total !== 0));
+  const rows: string[] = [];
+  rows.push(
+    `<row r="1" ht="30" customHeight="1"><c r="B1" t="inlineStr" s="4"><is><t xml:space="preserve">${escXml(`PLANILHA — ${nomeCliente} — CÓDIGOS DE RUBRICAS PPSP (6060, 6070, 6072)`)}</t></is></c></row>`,
+  );
+  const cabecalhos = ["P. A.", "ORIGEM", "6060", "6070", "6072", "TOTAL"];
+  rows.push(
+    `<row r="2" ht="18" customHeight="1">${cabecalhos.map((t, i) => tx(`${"BCDEFG"[i]}2`, t, 5)).join("")}</row>`,
+  );
+
+  let r = 3;
+  let totalGeral = 0;
+  for (const l of ordenadas) {
+    const somaLinha = Math.round((l.c6060 + l.c6070 + l.c6072) * 100) / 100;
+    totalGeral += somaLinha;
+    rows.push(
+      `<row r="${r}">` +
+        tx(`B${r}`, l.competencia, 6) +
+        tx(`C${r}`, l.origem, 6) +
+        nm(`D${r}`, l.c6060, 7) +
+        nm(`E${r}`, l.c6070, 7) +
+        nm(`F${r}`, l.c6072, 7) +
+        fx(`G${r}`, `SUM(D${r}:F${r})`, somaLinha, 7) +
+        `</row>`,
+    );
+    r++;
+  }
+
+  const primeira = 3;
+  const ultima = r - 1;
+  if (ordenadas.length > 0) {
+    rows.push(
+      `<row r="${r}">` +
+        empty(`B${r}`, 9) +
+        empty(`C${r}`, 9) +
+        empty(`D${r}`, 9) +
+        empty(`E${r}`, 9) +
+        tx(`F${r}`, "TOTAL", 9) +
+        fx(`G${r}`, `SUM(G${primeira}:G${ultima})`, totalGeral, 10) +
+        `</row>`,
+    );
+  }
+
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<cols><col min="1" max="1" width="4" customWidth="1"/><col min="2" max="2" width="15" customWidth="1"/><col min="3" max="3" width="16" customWidth="1"/><col min="4" max="4" width="18" customWidth="1"/><col min="5" max="5" width="18" customWidth="1"/><col min="6" max="6" width="18" customWidth="1"/><col min="7" max="7" width="20" customWidth="1"/></cols>
+<sheetData>${rows.join("")}</sheetData>
+<mergeCells count="1"><mergeCell ref="B1:G1"/></mergeCells>
+</worksheet>`;
+
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="Plan1" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
@@ -1416,7 +1615,7 @@ Deno.serve(async (req) => {
       const partes = ehContribExtra
         ? montarArquivosPlanilhaContribExtraXlsx(
             caso.nome_cliente ?? "",
-            agregarContribExtraPorCompetencia(contrasRel, itensRel),
+            agregarContribExtraPorCompetencia(contrasRel, itensRel, { somentePetrobrasPetros: true }),
           )
         : montarArquivosPlanilhaXlsx(caso.nome_cliente ?? "", linhasXlsx);
       const zipPl = new PizZip();
@@ -1437,6 +1636,27 @@ Deno.serve(async (req) => {
         });
       if (upPlErr) throw upPlErr;
       generated.push({ tipo: "planilha", storage_path: pathPl, nome: nomePl });
+    }
+
+    if (gerarPlanilhaCalculo && ehContribExtra) {
+      const linhasPpsp = agregarCodigosPpspPorCompetencia(contrasRel, itensRel);
+      if (linhasPpsp.length > 0) {
+        const partesPpsp = montarArquivosPlanilhaCodigosPpspXlsx(caso.nome_cliente ?? "", linhasPpsp);
+        const zipPpsp = new PizZip();
+        for (const [caminho, conteudo] of Object.entries(partesPpsp)) zipPpsp.file(caminho, conteudo);
+        const outPpsp: Uint8Array = zipPpsp.generate({ type: "uint8array" });
+        const nomePpsp = nomeArquivoGerado("planilha_codigos_ppsp", caso.nome_cliente, caso.tipo_acao, "xlsx");
+        const chavePpsp = `planilha-codigos-ppsp-${(caso.numero_pasta || caso.id.slice(0, 8)).replace(/[^a-zA-Z0-9_-]/g, "_")}.xlsx`;
+        const pathPpsp = `${caso.id}/${chavePpsp}`;
+        const { error: upPpspErr } = await supabase.storage
+          .from("casos-documentos")
+          .upload(pathPpsp, outPpsp, {
+            upsert: true,
+            contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          });
+        if (upPpspErr) throw upPpspErr;
+        generated.push({ tipo: "planilha_codigos_ppsp", storage_path: pathPpsp, nome: nomePpsp });
+      }
     }
 
     // Planilha complementar de Contribuição Extraordinária: apenas na ação
