@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { AppHeader } from "@/components/AppHeader";
+import { BuscaJurisprudencialCard } from "@/components/radar/BuscaJurisprudencialCard";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1973,6 +1974,10 @@ export default function ValidacaoRadar() {
               </div>
             </CardContent>
           </Card>
+        </section>
+
+        <section className="space-y-4">
+          <BuscaJurisprudencialCard />
         </section>
       </main>
 
