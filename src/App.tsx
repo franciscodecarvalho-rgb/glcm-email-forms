@@ -12,7 +12,6 @@ import Caso from "./pages/Caso";
 import Templates from "./pages/Templates";
 import Temas from "./pages/Temas";
 import RelatoriosV2 from "./pages/RelatoriosV2";
-import ValidacaoRadar from "./pages/ValidacaoRadar";
 import ValidacaoTeses from "./pages/ValidacaoTeses";
 import Usuarios from "./pages/Usuarios";
 import TesteExtracaoPdfs from "./pages/TesteExtracaoPdfs";
@@ -40,9 +39,9 @@ const App = () => (
             <Route path="/RelatoriosV2" element={<ProtectedRoute><RelatoriosV2 /></ProtectedRoute>} />
             <Route path="/relatorios-v2" element={<Navigate to="/RelatoriosV2" replace />} />
             <Route path="/relatoriosv2" element={<Navigate to="/RelatoriosV2" replace />} />
-            <Route path="/ValidacaoRadar" element={<ProtectedRoute><ValidacaoRadar /></ProtectedRoute>} />
-            <Route path="/validacao-radar" element={<Navigate to="/ValidacaoRadar" replace />} />
-            <Route path="/validacaoradar" element={<Navigate to="/ValidacaoRadar" replace />} />
+            <Route path="/ValidacaoRadar" element={<Navigate to="/ValidacaoTeses" replace />} />
+            <Route path="/validacao-radar" element={<Navigate to="/ValidacaoTeses" replace />} />
+            <Route path="/validacaoradar" element={<Navigate to="/ValidacaoTeses" replace />} />
             <Route path="/ValidacaoTeses" element={<ProtectedRoute><ValidacaoTeses /></ProtectedRoute>} />
             <Route path="/validacao-teses" element={<Navigate to="/ValidacaoTeses" replace />} />
             <Route path="/validacaoteses" element={<Navigate to="/ValidacaoTeses" replace />} />

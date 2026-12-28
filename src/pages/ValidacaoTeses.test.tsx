@@ -13,7 +13,7 @@ vi.mock("@/hooks/useIsAdmin", () => ({
 }));
 
 describe("ValidacaoTeses", () => {
-  it("exibe o link Validação Teses no AppHeader imediatamente ao lado de Validação Radar", () => {
+  it("exibe o link único Validação de Teses no AppHeader ao lado de Painel 2.0", () => {
     render(
       <MemoryRouter>
         <AppHeader />
@@ -25,26 +25,31 @@ describe("ValidacaoTeses", () => {
       href: el.getAttribute("href"),
     }));
 
-    const idxRadar = links.findIndex((l) => l.href === "/ValidacaoRadar");
+    const idxPainel20 = links.findIndex((l) => l.href === "/RelatoriosV2");
     const idxTeses = links.findIndex((l) => l.href === "/ValidacaoTeses");
 
-    expect(idxRadar).toBeGreaterThan(-1);
-    expect(idxTeses).toBe(idxRadar + 1);
-    expect(links[idxTeses].text).toBe("Validação Teses");
+    expect(idxPainel20).toBeGreaterThan(-1);
+    expect(idxTeses).toBe(idxPainel20 + 1);
+    expect(links[idxTeses].text).toBe("Validação de Teses");
+    expect(links.findIndex((l) => l.href === "/ValidacaoRadar")).toBe(-1);
   });
 
-  it("renderiza a página Validação Teses com os 4 KPIs, 8 teses, catálogo e 40 casos reais", () => {
+  it("renderiza a página Validação de Teses com os 4 blocos, KPIs, 8 teses e 40 casos reais", () => {
     render(
       <MemoryRouter>
         <ValidacaoTeses />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Validação Teses" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Validação de Teses" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1. Resumo Executivo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /2\. Teses Atuais & Pontos Cegos/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /3\. Expansão & Blindagem/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "4. Consulta Pública ao Vivo" })).toBeInTheDocument();
     expect(screen.getByText("1.022")).toBeInTheDocument();
     expect(screen.getByText("8 Teses + 5 Indicadores")).toBeInTheDocument();
     expect(screen.getAllByText(/28,75M/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/7 Teses Barradas/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/7 Teses Barradas/i).length).toBeGreaterThanOrEqual(1);
 
     // Expande todas as amostras estáticas (8 x 5 = 40 casos reais)
     fireEvent.click(screen.getByRole("button", { name: /Ver Todas Amostras \(40\)/i }));

@@ -1159,7 +1159,7 @@ function RiscoBadge({ risco }: { risco: RiscoNivel }) {
   );
 }
 
-export default function ValidacaoRadar() {
+export function ValidacaoRadarSections({ mode }: { mode: "resumo" | "atuais" }) {
   const [temaAtivo, setTemaAtivo] = useState<TemaChave>("banco_horas");
   const [turmaSelecionadaNome, setTurmaSelecionadaNome] = useState<string | null>(null);
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
@@ -1186,67 +1186,9 @@ export default function ValidacaoRadar() {
     { name: "Improcedência", value: tema.improcedencia, color: "#dc2626" },
   ];
 
-  return (
-    <div className="min-h-screen bg-muted/20">
-      <AppHeader />
-
-      <main className="container max-w-7xl py-8 space-y-6">
-        {/* CABEÇALHO DA PÁGINA */}
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Radar className="h-5 w-5 text-primary" />
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">Validação Radar</h1>
-              <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 text-xs font-semibold">
-                Datalake 2.0
-              </Badge>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Visão consolidada de teses vencedoras, confronto de petições iniciais e cruzamento direto com contracheques{" "}
-              <strong>reconciliados e deduplicados</strong> (Petrobras, Petros &amp; Braskem).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto print:hidden">
-            <Button variant="outline" size="sm" asChild className="h-9 text-xs gap-1.5 bg-background">
-              <Link to="/ValidacaoTeses">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Validação Teses (8 Teses)
-              </Link>
-            </Button>
-            <div className="inline-flex shrink-0 rounded-lg border bg-muted p-1">
-              <a
-                href="#casos-reais"
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-              >
-                Casos Reais
-              </a>
-              <a
-                href="#simulador"
-                className="rounded-md px-3 py-1.5 text-xs font-semibold bg-card text-foreground shadow-sm"
-              >
-                Simulador
-              </a>
-              <a
-                href="#datalake-v2"
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-              >
-                Datalake 2.0
-              </a>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="h-9 text-xs gap-1.5 bg-card shadow-sm"
-            >
-              <Printer className="h-3.5 w-3.5 text-muted-foreground" />
-              Imprimir
-            </Button>
-          </div>
-        </div>
-
+  if (mode === "resumo") {
+    return (
+      <div className="space-y-6">
         {/* 4 CARDS RESUMO DO RADAR */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="border shadow-sm">
@@ -1301,6 +1243,12 @@ export default function ValidacaoRadar() {
             </CardContent>
           </Card>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
 
         {/* SEÇÃO 1: CASOS AUDITADOS PJE */}
         <section id="casos-reais" className="space-y-4">
@@ -1971,14 +1919,23 @@ export default function ValidacaoRadar() {
             </CardContent>
           </Card>
         </section>
+    </div>
+  );
+}
 
+export default function ValidacaoRadar() {
+  return (
+    <div className="min-h-screen bg-muted/20">
+      <AppHeader />
+      <main className="container max-w-7xl py-8 space-y-6">
+        <ValidacaoRadarSections mode="resumo" />
+        <ValidacaoRadarSections mode="atuais" />
         <section className="space-y-4">
           <BuscaJurisprudencialCard />
         </section>
       </main>
-
       <footer className="border-t bg-card py-6 text-center text-xs text-muted-foreground">
-        Sistema Jurídico · GLCM Advocacia · Módulo Radar de Precedentes &amp; DataLake 2.0
+        Sistema Jurídico · GLCM Advocacia · Validação de Teses
       </footer>
     </div>
   );

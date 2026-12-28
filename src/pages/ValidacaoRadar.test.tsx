@@ -13,7 +13,7 @@ vi.mock("@/hooks/useIsAdmin", () => ({
 }));
 
 describe("ValidacaoRadar", () => {
-  it("exibe o link Validação Radar imediatamente ao lado de Painel 2.0 e antes de Validação Teses no AppHeader", () => {
+  it("exibe o link único Validação de Teses imediatamente ao lado de Painel 2.0 no AppHeader", () => {
     render(
       <MemoryRouter>
         <AppHeader />
@@ -26,14 +26,11 @@ describe("ValidacaoRadar", () => {
     }));
 
     const idxPainel20 = links.findIndex((l) => l.href === "/RelatoriosV2");
-    const idxRadar = links.findIndex((l) => l.href === "/ValidacaoRadar");
     const idxTeses = links.findIndex((l) => l.href === "/ValidacaoTeses");
 
     expect(idxPainel20).toBeGreaterThan(-1);
-    expect(idxRadar).toBe(idxPainel20 + 1);
-    expect(idxTeses).toBe(idxRadar + 1);
-    expect(links[idxRadar].text).toBe("Validação Radar");
-    expect(links[idxTeses].text).toBe("Validação Teses");
+    expect(idxTeses).toBe(idxPainel20 + 1);
+    expect(links[idxTeses].text).toBe("Validação de Teses");
   });
 
   it("renderiza métricas reconciliadas do DataLake 2.0 e os dois processos auditados", () => {
@@ -43,7 +40,7 @@ describe("ValidacaoRadar", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Validação Radar" })).toBeInTheDocument();
+    expect(screen.getByText("2 Processos PJe")).toBeInTheDocument();
     expect(screen.getAllByText("104.285").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("0000970-88.2025.5.05.0121").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("0101440-81.2025.5.01.0043")).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { Scale, LogOut, FileText, LayoutDashboard, Users, Tag, BarChart3, Radar, Sparkles } from "lucide-react";
+import { Scale, LogOut, FileText, LayoutDashboard, Users, Tag, BarChart3, Sparkles } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -33,10 +33,7 @@ export function AppHeader() {
             <Link to="/RelatoriosV2"><BarChart3 className="mr-2 h-4 w-4" />Relatórios</Link>
           </Button>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/ValidacaoRadar"><Radar className="mr-2 h-4 w-4" />Validação Radar</Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/ValidacaoTeses"><Sparkles className="mr-2 h-4 w-4" />Validação Teses</Link>
+            <Link to="/ValidacaoTeses"><Sparkles className="mr-2 h-4 w-4" />Validação de Teses</Link>
           </Button>
           {isAdmin && (
             <Button variant="ghost" size="sm" asChild>
