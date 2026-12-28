@@ -16,7 +16,23 @@ const json = (body: unknown, status = 200) =>
   });
 
 const DEFAULT_DATAJUD_PUBLIC_KEY =
-  "ApiKey cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==";
+  "APIKey TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==";
+
+let cachedDatajudKey: string | null = null;
+
+async function refreshDatajudPublicKey(): Promise<string | null> {
+  try {
+    const res = await fetch("https://datajud-wiki.cnj.jus.br/api-publica/acesso");
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match = /Authorization:\s*APIKey\s*(?:<[^>]+>)*\s*([A-Za-z0-9+/=_-]{20,})/i.exec(html);
+    if (!match?.[1]) return null;
+    cachedDatajudKey = `APIKey ${match[1].trim()}`;
+    return cachedDatajudKey;
+  } catch {
+    return null;
+  }
+}
 
 function normalizeCnj(raw: unknown): string {
   return String(raw ?? "").replace(/\D+/g, "");
@@ -146,17 +162,31 @@ Deno.serve(async (req) => {
       return json({ error: "Informe um número de processo válido (20 dígitos) ou termo de busca." }, 400);
     }
     const index = tribunal.toLowerCase().replace(/[^a-z0-9]/g, "") || "trt5";
-    const apiKey = Deno.env.get("DATAJUD_API_KEY") || DEFAULT_DATAJUD_PUBLIC_KEY;
+    const apiKey = Deno.env.get("DATAJUD_API_KEY") || cachedDatajudKey || DEFAULT_DATAJUD_PUBLIC_KEY;
     const query =
       cnj.length === 20
         ? { match: { numeroProcesso: cnj } }
         : { query_string: { query: texto } };
 
-    const resp = await fetch(`https://api-publica.datajud.cnj.jus.br/api_publica_${index}/_search`, {
+    const endpoint = `https://api-publica.datajud.cnj.jus.br/api_publica_${index}/_search`;
+    const payloadStr = JSON.stringify({ size: limite, query });
+
+    let resp = await fetch(endpoint, {
       method: "POST",
       headers: { Authorization: apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ size: limite, query }),
+      body: payloadStr,
     });
+
+    if ((resp.status === 401 || resp.status === 403) && !Deno.env.get("DATAJUD_API_KEY")) {
+      const freshKey = await refreshDatajudPublicKey();
+      if (freshKey && freshKey !== apiKey) {
+        resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { Authorization: freshKey, "Content-Type": "application/json" },
+          body: payloadStr,
+        });
+      }
+    }
     if (!resp.ok) {
       return json({ disponivel: false, motivo: `Consulta ao acervo CNJ indisponível (${resp.status}).`, items: [] }, 200);
     }

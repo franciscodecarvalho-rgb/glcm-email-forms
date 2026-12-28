@@ -10,7 +10,23 @@
  */
 
 const DEFAULT_DATAJUD_PUBLIC_KEY =
-  "ApiKey cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==";
+  "APIKey TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==";
+
+let cachedDatajudKey = null;
+
+async function refreshDatajudPublicKey() {
+  try {
+    const res = await fetch("https://datajud-wiki.cnj.jus.br/api-publica/acesso");
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match = /Authorization:\s*APIKey\s*(?:<[^>]+>)*\s*([A-Za-z0-9+/=_-]{20,})/i.exec(html);
+    if (!match?.[1]) return null;
+    cachedDatajudKey = `APIKey ${match[1].trim()}`;
+    return cachedDatajudKey;
+  } catch {
+    return null;
+  }
+}
 
 export function normalizeCnj(raw) {
   return String(raw || "").replace(/\D+/g, "");
@@ -101,21 +117,34 @@ export async function searchDjen({ tribunal, parte, texto, inicio, fim, limite =
 export async function searchDatajud({ tribunal, cnj, texto, limite = 20 }) {
   const index = String(tribunal || "trt5").toLowerCase().replace(/[^a-z0-9]/g, "");
   const url = `https://api-publica.datajud.cnj.jus.br/api_publica_${index}/_search`;
-  const apiKey = process.env.DATAJUD_API_KEY || DEFAULT_DATAJUD_PUBLIC_KEY;
+  const apiKey = process.env.DATAJUD_API_KEY || cachedDatajudKey || DEFAULT_DATAJUD_PUBLIC_KEY;
 
   const cleanCnj = normalizeCnj(cnj);
   const query = cleanCnj.length === 20
     ? { match: { numeroProcesso: cleanCnj } }
     : { query_string: { query: String(texto || "*") } };
 
-  const res = await fetch(url, {
+  const body = JSON.stringify({
+    size: Math.min(Math.max(Number(limite) || 20, 1), 50),
+    query,
+  });
+
+  let res = await fetch(url, {
     method: "POST",
     headers: { Authorization: apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      size: Math.min(Math.max(Number(limite) || 20, 1), 50),
-      query,
-    }),
+    body,
   });
+
+  if ((res.status === 401 || res.status === 403) && !process.env.DATAJUD_API_KEY) {
+    const freshKey = await refreshDatajudPublicKey();
+    if (freshKey && freshKey !== apiKey) {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: freshKey, "Content-Type": "application/json" },
+        body,
+      });
+    }
+  }
 
   if (!res.ok) {
     throw new Error(`DataJud respondeu HTTP ${res.status}`);
