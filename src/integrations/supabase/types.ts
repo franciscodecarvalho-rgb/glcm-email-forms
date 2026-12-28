@@ -25,6 +25,7 @@ export type Database = {
           storage_path: string
           tipo: string | null
         }
+        ComputedFields: never
         Insert: {
           caso_id: string
           caso_id_origem?: string | null
@@ -64,11 +65,10 @@ export type Database = {
           created_at: string
           created_by: string | null
           documentos_gerados: Json | null
-          empregadores: Json
-          empresa_contracheque_declarada: string | null
+          empregadores: NonNullable<Json>
           endereco: Json | null
           erro_processamento: string | null
-          escritorios: Json
+          escritorios: NonNullable<Json>
           honorarios_pct: number | null
           id: string
           importacao_concluida: boolean
@@ -81,13 +81,14 @@ export type Database = {
           numero_pasta: string | null
           origem: string
           possivel_duplicata_de: string | null
-          qualificacao: Json
+          qualificacao: NonNullable<Json>
           rg: string | null
           status: string
           tipo_acao: string
           updated_at: string
           valor_causa: number | null
         }
+        ComputedFields: never
         Insert: {
           cliente_recorrente_ref?: string | null
           contracheques?: Json | null
@@ -96,11 +97,10 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           documentos_gerados?: Json | null
-          empregadores?: Json
-          empresa_contracheque_declarada?: string | null
+          empregadores?: NonNullable<Json>
           endereco?: Json | null
           erro_processamento?: string | null
-          escritorios?: Json
+          escritorios?: NonNullable<Json>
           honorarios_pct?: number | null
           id?: string
           importacao_concluida?: boolean
@@ -113,7 +113,7 @@ export type Database = {
           numero_pasta?: string | null
           origem?: string
           possivel_duplicata_de?: string | null
-          qualificacao?: Json
+          qualificacao?: NonNullable<Json>
           rg?: string | null
           status?: string
           tipo_acao?: string
@@ -128,11 +128,10 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           documentos_gerados?: Json | null
-          empregadores?: Json
-          empresa_contracheque_declarada?: string | null
+          empregadores?: NonNullable<Json>
           endereco?: Json | null
           erro_processamento?: string | null
-          escritorios?: Json
+          escritorios?: NonNullable<Json>
           honorarios_pct?: number | null
           id?: string
           importacao_concluida?: boolean
@@ -145,7 +144,7 @@ export type Database = {
           numero_pasta?: string | null
           origem?: string
           possivel_duplicata_de?: string | null
-          qualificacao?: Json
+          qualificacao?: NonNullable<Json>
           rg?: string | null
           status?: string
           tipo_acao?: string
@@ -190,6 +189,7 @@ export type Database = {
           total_descontos: number | null
           total_proventos: number | null
         }
+        ComputedFields: never
         Insert: {
           arquivo_origem?: string | null
           caso_id: string
@@ -231,6 +231,7 @@ export type Database = {
           caso_id: string
           criado_em: string
         }
+        ComputedFields: never
         Insert: {
           caso_id: string
           criado_em?: string
@@ -261,6 +262,7 @@ export type Database = {
           tipo: string | null
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
           codigo?: string | null
           contracheque_id: string
@@ -308,6 +310,7 @@ export type Database = {
           status: string
           storage_path: string | null
         }
+        ComputedFields: never
         Insert: {
           arquivo_id: string
           atualizado_em?: string
@@ -364,6 +367,7 @@ export type Database = {
           resultado: Json | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           arquivo_ids: string[]
           atualizado_em?: string
@@ -403,6 +407,7 @@ export type Database = {
           termo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -439,6 +444,7 @@ export type Database = {
           nome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -468,6 +474,7 @@ export type Database = {
           tipo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -493,6 +500,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -512,21 +520,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      planejar_lotes_contracheque_piloto: {
-        Args: { p_arquivo: string; p_caso: string; p_lotes: Json }
-        Returns: Database["public"]["Tables"]["lotes_contracheques"]["Row"][]
-      }
-      concluir_lote_contracheque_piloto: {
-        Args: {
-          p_arquivo: string
-          p_caso: string
-          p_estado: Json
-          p_lote: string
-          p_recibos: Json
-          p_usou_ia: boolean
-        }
-        Returns: number
-      }
       competencia_para_data: { Args: { _valor: string }; Returns: string }
       cpf_valido: { Args: { _cpf: string }; Returns: boolean }
       has_role: {
