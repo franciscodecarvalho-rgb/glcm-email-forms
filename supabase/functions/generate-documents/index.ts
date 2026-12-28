@@ -1316,6 +1316,8 @@ function competenciaCanonicaContra(contracheque: ContrachequeRelacional): string
 }
 type ItemContrachequeRelacional = {
   contracheque_id?: string | null;
+  codigo?: string | null;
+  descricao?: string | null;
   valor?: number | null;
   tipo?: string | null;
   familia_hra?: string | null;
