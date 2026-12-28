@@ -28,6 +28,14 @@ type BuscaResponse = {
 
 const TRIBUNAIS = ["TRT5", "TRT1", "TRT2", "TRT20", "TRF1", "TRF3", "TJBA"];
 
+export function formatarDataBr(valor?: string | null): string {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return "—";
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  return texto;
+}
+
 function badgeVariantForOutcome(desfecho: JurisprudenciaItem["desfecho"]): string {
   if (desfecho === "Procedente") return "border-emerald-200 bg-emerald-50 text-emerald-800";
   if (desfecho === "Parcial") return "border-amber-200 bg-amber-50 text-amber-800";
@@ -223,7 +231,7 @@ export function BuscaJurisprudencialCard() {
                           <div className="font-medium">{item.tribunal}</div>
                           <div className="text-[11px] text-muted-foreground">{item.orgao || item.tipo}</div>
                         </TableCell>
-                        <TableCell className="text-xs whitespace-nowrap">{item.data || "—"}</TableCell>
+                        <TableCell className="text-xs whitespace-nowrap">{formatarDataBr(item.data)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={`text-[10px] ${badgeVariantForOutcome(item.desfecho)}`}>
                             {item.desfecho}

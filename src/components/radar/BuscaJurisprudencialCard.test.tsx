@@ -43,6 +43,7 @@ describe("BuscaJurisprudencialCard", () => {
     await waitFor(() => {
       expect(screen.getByText("0000970-88.2025.5.05.0121")).toBeInTheDocument();
     });
+    expect(screen.getByText("15/10/2026")).toBeInTheDocument();
     expect(screen.getByText("Procedente")).toBeInTheDocument();
     expect(invokeMock).toHaveBeenCalledWith(
       "radar-jurisprudencia",
