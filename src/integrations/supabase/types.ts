@@ -66,6 +66,7 @@ export type Database = {
           created_by: string | null
           documentos_gerados: Json | null
           empregadores: NonNullable<Json>
+          empresa_contracheque_declarada: string | null
           endereco: Json | null
           erro_processamento: string | null
           escritorios: NonNullable<Json>
@@ -98,6 +99,7 @@ export type Database = {
           created_by?: string | null
           documentos_gerados?: Json | null
           empregadores?: NonNullable<Json>
+          empresa_contracheque_declarada?: string | null
           endereco?: Json | null
           erro_processamento?: string | null
           escritorios?: NonNullable<Json>
@@ -129,6 +131,7 @@ export type Database = {
           created_by?: string | null
           documentos_gerados?: Json | null
           empregadores?: NonNullable<Json>
+          empresa_contracheque_declarada?: string | null
           endereco?: Json | null
           erro_processamento?: string | null
           escritorios?: NonNullable<Json>
@@ -521,6 +524,17 @@ export type Database = {
     }
     Functions: {
       competencia_para_data: { Args: { _valor: string }; Returns: string }
+      concluir_lote_contracheque_piloto: {
+        Args: {
+          p_arquivo: string
+          p_caso: string
+          p_estado: Json
+          p_lote: string
+          p_recibos: Json
+          p_usou_ia: boolean
+        }
+        Returns: number
+      }
       cpf_valido: { Args: { _cpf: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -531,6 +545,29 @@ export type Database = {
       }
       normalizar_cpf_digitos: { Args: { _cpf: string }; Returns: string }
       normalizar_termo_tema: { Args: { _termo: string }; Returns: string }
+      planejar_lotes_contracheque_piloto: {
+        Args: { p_arquivo: string; p_caso: string; p_lotes: Json }
+        Returns: {
+          arquivo_id: string
+          atualizado_em: string
+          caso_id: string
+          erro: string | null
+          estado_saida: Json | null
+          ia_status: string | null
+          id: string
+          ordem: number
+          pagina_fim: number
+          pagina_inicio: number
+          status: string
+          storage_path: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "lotes_contracheques"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       relatorio_itens_filtrados: {
         Args: {
           p_ate?: string

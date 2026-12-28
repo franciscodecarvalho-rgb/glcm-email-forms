@@ -150,3 +150,24 @@ completa passou: 38 arquivos, 320 testes aprovados e 2 cenários de PDF real ign
 por falta das variáveis `GLCM_MOEVE_PDF` e `GLCM_OXITENO_PDF`. `npm run build`,
 `npx tsc --noEmit` e bundling sintático da Edge Function passaram. Nenhum deploy
 remoto realizado.
+
+## 2026-12-28 — Deploy da Edge Function radar-jurisprudencia e aplicação da migration de empresa declarada
+
+A Edge Function `radar-jurisprudencia` foi publicada no backend conectado a partir do
+código já versionado, sem alteração de arquivos. Fonte SHA-256
+`ea31ffd28cb70102dfbbac86244e814d1fba6fd23569f9eb618f68a47333d534`. Verificação viva:
+POST respondeu HTTP 401 `{"error":"Missing token"}`, guarda de autenticação própria da
+função, confirmando que o código está em execução.
+
+A migration versionada `20261119122851_empresa_declarada_piloto_contracheques.sql`
+estava no repositório mas nunca aplicada ao banco conectado, o que fazia a prévia falhar
+em `src/pages/NovoCaso.tsx` ao gravar `casos.empresa_contracheque_declarada`. Ela foi
+aplicada pelo fluxo oficial de migrations, gerando
+`drizzle/migrations/0004_empresa_declarada_piloto_contracheques.sql`. A coluna
+`casos.empresa_contracheque_declarada` (text, nullable) passou a existir e
+`src/integrations/supabase/types.ts` foi regenerado.
+
+Validações: typecheck da prévia `build OK`; suíte de testes com 345 aprovados. Os 21
+falhos restantes são todos `document`/`FileReader`/`Element is not defined` em arquivos
+`.test.tsx` e em `src/lib/unificar-pdfs.test.ts`, causados pelo jsdom indisponível no
+sandbox (módulo nativo `canvas` ausente), não por regressão de lógica.
