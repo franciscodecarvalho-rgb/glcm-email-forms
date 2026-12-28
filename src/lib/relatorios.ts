@@ -67,7 +67,7 @@ export const FILTROS_INICIAIS: FiltrosRelatorio = {
   ufs: [],
   de: null,
   ate: null,
-  origem: "casos",
+  origem: "historico",
 };
 
 export const ROTULO_ORIGEM: Record<OrigemRelatorio, string> = {

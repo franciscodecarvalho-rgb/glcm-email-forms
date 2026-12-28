@@ -11,7 +11,6 @@ import NovoCaso from "./pages/NovoCaso";
 import Caso from "./pages/Caso";
 import Templates from "./pages/Templates";
 import Temas from "./pages/Temas";
-import Relatorios from "./pages/Relatorios";
 import RelatoriosV2 from "./pages/RelatoriosV2";
 import ValidacaoRadar from "./pages/ValidacaoRadar";
 import ValidacaoTeses from "./pages/ValidacaoTeses";
@@ -36,8 +35,8 @@ const App = () => (
             <Route path="/templates" element={<ProtectedRoute><Templates /></ProtectedRoute>} />
             <Route path="/Temas" element={<ProtectedRoute><Temas /></ProtectedRoute>} />
             <Route path="/temas" element={<Navigate to="/Temas" replace />} />
-            <Route path="/Relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
-            <Route path="/relatorios" element={<Navigate to="/Relatorios" replace />} />
+            <Route path="/Relatorios" element={<Navigate to="/RelatoriosV2" replace />} />
+            <Route path="/relatorios" element={<Navigate to="/RelatoriosV2" replace />} />
             <Route path="/RelatoriosV2" element={<ProtectedRoute><RelatoriosV2 /></ProtectedRoute>} />
             <Route path="/relatorios-v2" element={<Navigate to="/RelatoriosV2" replace />} />
             <Route path="/relatoriosv2" element={<Navigate to="/RelatoriosV2" replace />} />
