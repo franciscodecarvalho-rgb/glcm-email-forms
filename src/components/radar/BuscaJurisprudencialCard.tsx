@@ -26,7 +26,7 @@ type BuscaResponse = {
   items?: JurisprudenciaItem[];
 };
 
-const TRIBUNAIS = ["TRT5", "TRT1", "TRT2", "TRT20", "TRF1", "TRF3", "TJBA"];
+const TRIBUNAIS = ["TRT5", "TRT1", "TRT2", "TRT20", "TRF1", "TRF2", "TRF3", "TRF5", "TJBA"];
 
 export function formatarDataBr(valor?: string | null): string {
   const texto = String(valor ?? "").trim();
