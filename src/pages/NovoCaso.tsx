@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Upload, ArrowLeft } from "lucide-react";
+import { Upload, ArrowLeft, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeStorageName } from "@/lib/storage";
 import { unificarPdfsEmLotes } from "@/lib/unificar-pdfs";
@@ -483,13 +483,22 @@ export default function NovoCaso() {
                   {contracheques.map((f, i) => (
                     <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded border bg-muted/40 px-3 py-2">
                       <span className="min-w-0 truncate">{f.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</span>
-                      {PILOTO_CONTRACHEQUES && !empresaBloqueada && !loading && (
-                        <Button type="button" size="sm" variant="ghost" aria-label={`Remover ${f.name}`}
-                          onClick={() => setContracheques((atuais) => atuais.filter((_, indice) => indice !== i))}>
-                          Remover
-                        </Button>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="text-xs text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</span>
+                        {!loading && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            aria-label={`Remover ${f.name}`}
+                            title="Remover"
+                            onClick={() => setContracheques((atuais) => atuais.filter((_, indice) => indice !== i))}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -515,7 +524,22 @@ export default function NovoCaso() {
                   {comprovantesPessoais.map((f, i) => (
                     <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded border bg-muted/40 px-3 py-2">
                       <span className="min-w-0 truncate">{f.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="text-xs text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</span>
+                        {!loading && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            aria-label={`Remover ${f.name}`}
+                            title="Remover"
+                            onClick={() => setComprovantesPessoais((atuais) => atuais.filter((_, indice) => indice !== i))}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
