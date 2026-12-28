@@ -76,10 +76,10 @@ export const NOVAS_TESES: TeseExpansao[] = [
     areaColor: "border-blue-200 bg-blue-50 text-blue-800",
     titulo: "1. Restituição de IRPF sobre Juros de Mora e Precatórios (Tema 808 STF)",
     precedente: "RE 855.091 / Tema 808 STF (Tese Vinculante)",
-    aptosHeadline: "1.012 clientes ativos · 1.214 com Execução JF",
-    aptosSub: "1.163 clientes no histórico completo · 986 com declaração de IR no dossiê",
+    aptosHeadline: "930 clientes com Execução JF · 465 com RPV/Precatório/Alvará",
+    aptosSub: "1.642 pastas com Justiça Federal (de 1.722 no acervo) · 1.012 clientes com IRRF em contracheque",
     motivo:
-      "Sofreram retenção recorrente de imposto retido na fonte na alíquota de 27,5%. Todo cliente que recebeu alvará, acordo trabalhista, liquidação ou RPV nos últimos 5 anos teve o imposto retido sobre a parcela de juros moratórios (que tem natureza indenizatória isenta). No acervo do escritório, 1.214 clientes já possuem dossiês de Execução/Cumprimento de Sentença ou RPV na Justiça Federal.",
+      "O Tema 808 do STF (RE 855.091) afasta o IRPF sobre os juros de mora em recebimentos por atraso remuneratório. No acervo do escritório, 930 clientes possuem pasta não vazia de Execução/Cumprimento de Sentença na Justiça Federal e 465 possuem arquivos de RPV, precatório ou alvará. A restituição exige conferência individual (Informe RRA, DARF ou planilha homologada) para comprovar se houve retenção efetiva sobre os juros e qual a alíquota aplicada (até 27,5% ou tabela RRA).",
     baseContracheques:
       "Imposto de Renda retido nos últimos 5 anos: R$ 216.602.120,37 em 1.012 clientes (mediana R$ 183.952,11/cliente). Subgrupo de liquidações levantadas: 44 lotes somando R$ 7.423.729,28 (média de R$ 168.721,12 por recebimento).",
     formulaCalc:
@@ -724,11 +724,11 @@ export const SINAIS_ACESSORIOS: SinalAcessorio[] = [
 export const NICHOS_COMPLEMENTARES: NichoComplementar[] = [
   {
     grupo: "Ações em Fase de Execução (Justiça Federal)",
-    cadastros: "941 a 1.214",
-    contracheques: "791+ dossiês",
+    cadastros: "930 pastas",
+    contracheques: "465 com RPV/Alvará",
     proventos: "R$ 28.832.613,77",
     oportunidade:
-      "Prova material do Tema 808 STF: precatórios e requisições de pequeno valor com retenção de imposto de renda sobre juros de mora para pedido imediato de restituição.",
+      "Base real auditada no acervo: 930 clientes com Execução JF e 465 com RPV/precatório/alvará para conferência de retenção de IRRF sobre juros de mora (Tema 808 STF).",
   },
   {
     grupo: "Liquidações e Alvarás Homologados",
