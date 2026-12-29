@@ -585,6 +585,22 @@ function classificarRubricaCE(item: ItemParaContribExtra): ColunaRubricaCE {
   return "ppsp6060";
 }
 
+function origemPetrobrasOuPetros(modeloOrigem?: string | null): "Petrobras" | "Petros" | null {
+  const norm = normalizarDescricaoCE(modeloOrigem).trim();
+  if (!norm) return null;
+  if (
+    norm === "PETROBRAS" ||
+    norm.includes("PETROLEO BRASILEIRO") ||
+    (norm.includes("PETROBRAS") && !norm.includes("FUNDACAO") && !norm.includes("SEGURIDADE"))
+  ) {
+    return "Petrobras";
+  }
+  if (norm === "PETROS" || norm.includes("PETROS") || norm.includes("FUNDACAO PETROBRAS")) {
+    return "Petros";
+  }
+  return null;
+}
+
 function agregarContribExtraPorCompetencia(
   contracheques: ContrachequeParaContribExtra[] | null | undefined,
   itens: ItemParaContribExtra[] | null | undefined,
@@ -596,11 +612,7 @@ function agregarContribExtraPorCompetencia(
   >();
   const ordem: string[] = [];
   (contracheques ?? []).forEach((contracheque, indice) => {
-    if (
-      opcoes?.somentePetrobrasPetros &&
-      contracheque.modelo_origem !== "petrobras" &&
-      contracheque.modelo_origem !== "petros"
-    ) {
+    if (opcoes?.somentePetrobrasPetros && !origemPetrobrasOuPetros(contracheque.modelo_origem)) {
       return;
     }
     const label = normalizarCompetenciaCE(
@@ -755,8 +767,8 @@ function agregarCodigosPpspPorCompetencia(
   const porChave = new Map<string, LinhaCodigosPpsp>();
   const ordem: string[] = [];
   (contracheques ?? []).forEach((contracheque, indice) => {
-    if (contracheque.modelo_origem !== "petrobras" && contracheque.modelo_origem !== "petros") return;
-    const origem = contracheque.modelo_origem === "petros" ? "Petros" : "Petrobras";
+    const origem = origemPetrobrasOuPetros(contracheque.modelo_origem);
+    if (!origem) return;
     const competencia = normalizarCompetenciaCE(
       contracheque.competencia || contracheque.arquivo_origem || `Contracheque ${indice + 1}`,
     );

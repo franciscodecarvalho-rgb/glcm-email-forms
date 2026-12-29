@@ -501,4 +501,23 @@ describe("planilha códigos PPSP (6060, 6070, 6072) restrita a Petrobras e Petro
       { competencia: "02/2025", ppsp6060: 120, ppspR2021_6070: 80, ppspR2022_6072: 50, decimoTerceiro2018: 0, valor: 250 },
     ]);
   });
+
+  it("aceita variações de modelo_origem retornadas pela IA para Petrobras e Petros", () => {
+    const linhas = agregarCodigosPpspPorCompetencia(
+      [
+        { id: "ia1", competencia: "03/2025", modelo_origem: "PETRÓLEO BRASILEIRO S.A." },
+        { id: "ia2", competencia: "03/2025", modelo_origem: "Fundação Petrobras de Seguridade Social (Petros)" },
+        { id: "ia3", competencia: "03/2025", modelo_origem: "Oxiteno" },
+      ],
+      [
+        { contracheque_id: "ia1", codigo: "6060", tipo: "desconto", valor: 100 },
+        { contracheque_id: "ia2", codigo: "6072", tipo: "desconto", valor: 40 },
+        { contracheque_id: "ia3", codigo: "6060", tipo: "desconto", valor: 999 },
+      ],
+    );
+    expect(linhas).toEqual([
+      { competencia: "03/2025", origem: "Petrobras", c6060: 100, c6070: 0, c6072: 0, total: 100 },
+      { competencia: "03/2025", origem: "Petros", c6060: 0, c6070: 0, c6072: 40, total: 40 },
+    ]);
+  });
 });
