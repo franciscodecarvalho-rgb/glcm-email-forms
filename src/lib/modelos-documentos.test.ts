@@ -57,12 +57,11 @@ describe("seleção de peças por tipo de ação", () => {
     ]);
   });
 
-  it("restringe as peças ao escritório informado", () => {
+  it("restringe as peças ao escritório informado e exclui termo de renúncia em supressao_folgas", () => {
     expect(tiposDe("supressao_folgas", ["polkowski"])).toEqual([
       "peticao_supressao_folgas",
       "contrato_supressao_folgas",
       "declaracao_pobreza",
-      "termo_renuncia",
       "procuracao_trabalhista_polkowski",
       "termo_lgpd_polkowski",
     ]);
@@ -74,11 +73,11 @@ describe("seleção de peças por tipo de ação", () => {
 });
 
 describe("nomenclatura dos arquivos gerados", () => {
-  it("rótulo de ação segue o comportamento atual da planilha", () => {
+  it("rótulo de ação reflete cada tipo de ação", () => {
     expect(rotuloAcaoArquivo("ir_sobre_hra")).toBe("IR SOBRE HRA");
-    expect(rotuloAcaoArquivo("horas_extras")).toBe("IR SOBRE HRA");
-    expect(rotuloAcaoArquivo("supressao_folgas")).toBe("IR SOBRE HRA");
-    expect(rotuloAcaoArquivo("tema_324")).toBe("IR SOBRE HRA");
+    expect(rotuloAcaoArquivo("horas_extras")).toBe("HORAS EXTRAS");
+    expect(rotuloAcaoArquivo("supressao_folgas")).toBe("SUPRESSÃO DE FOLGAS");
+    expect(rotuloAcaoArquivo("tema_324")).toBe("TEMA 324");
     expect(rotuloAcaoArquivo("contribuicao_extraordinaria")).toBe("IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA");
   });
 

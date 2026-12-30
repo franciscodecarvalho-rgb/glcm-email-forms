@@ -49,7 +49,7 @@ export const TEMPLATE_TIPOS = [
   { id: "procuracao_tributaria_polkowski", label: "Procuração Tributária — Polkowski" },
   { id: "procuracao_trabalhista_glcm", label: "Procuração Trabalhista — GLCM" },
   { id: "procuracao_trabalhista_polkowski", label: "Procuração Trabalhista — Polkowski" },
-  { id: "declaracao_pobreza", label: "Declaração de Pobreza" },
+  { id: "declaracao_pobreza", label: "Declaração de Insuficiência de Recursos" },
   // Estes três identificadores já estão validados em produção. Não alterar.
   { id: "termo_lgpd_glcm", label: "Termo LGPD — GLCM" },
   { id: "termo_lgpd_polkowski", label: "Termo LGPD — Polkowski" },
@@ -65,7 +65,7 @@ export const PECA_LABELS: Record<string, string> = {
   contrato: "Contrato",
   procuracao_glcm: "Procuração — GLCM",
   procuracao_polkowski: "Procuração — Polkowski",
-  declaracao_pobreza: "Declaração de Pobreza",
+  declaracao_pobreza: "Declaração de Insuficiência de Recursos",
   planilha: "Planilha de Cálculo (Excel)",
   planilha_codigos: "Planilha — Códigos 1513 (Excel)",
   planilha_codigos_ppsp: "Planilha — Códigos PPSP (Excel)",

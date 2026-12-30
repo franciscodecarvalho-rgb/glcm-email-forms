@@ -24,6 +24,7 @@ export type CasoParaGeracaoNoNavegador = {
   endereco: EnderecoCaso | null;
   qualificacao: Qualificacao | null;
   numero_pasta: string | null;
+  honorarios_pct?: number | null;
   valor_causa: number | null;
   escritorios: unknown;
   contracheques: Array<{ label?: string; valor_hra?: number; valor_ahra?: number }>;
@@ -137,6 +138,7 @@ export async function gerarDocumentosNoNavegador(
       endereco: caso.endereco,
       qualificacao: caso.qualificacao,
       numero_pasta: caso.numero_pasta,
+      honorarios_pct: caso.honorarios_pct,
       valor_causa: dados.valor_causa,
       captador: dados.captador,
       oab: dados.oab,

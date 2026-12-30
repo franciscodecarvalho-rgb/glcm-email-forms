@@ -60,13 +60,15 @@ export function selecionarPecas(tipoAcao: string, escritorios: string[]): PecaSe
   const pecas: PecaSelecionada[] = [
     { templateTipo: configuracao.peticao, tipoSaida: "peticao" },
     { templateTipo: configuracao.contrato, tipoSaida: "contrato" },
-    // Declaração de Pobreza somente nas ações trabalhistas
+    // Declaração de Insuficiência de Recursos somente nas ações trabalhistas
     // (horas_extras e supressao_folgas); não entra nas tributárias.
     ...(configuracao.natureza === "trabalhista"
       ? [{ templateTipo: "declaracao_pobreza", tipoSaida: "declaracao_pobreza" }]
       : []),
-    // Termo de renúncia existente e já validado: identificador preservado.
-    { templateTipo: "termo_renuncia", tipoSaida: "termo_renuncia" },
+    // Termo de renúncia não entra em Supressão de Folgas [Confinamento].
+    ...(tipoAcao !== "supressao_folgas"
+      ? [{ templateTipo: "termo_renuncia", tipoSaida: "termo_renuncia" }]
+      : []),
   ];
 
   if (escritorios.length === 0 || escritorios.includes("glcm")) {
@@ -100,7 +102,7 @@ export const NOME_ARQUIVO_TIPO: Record<string, string> = {
   peticao: "Petição Inicial",
   contrato: "Contrato",
   termo_renuncia: "Termo de Renúncia",
-  declaracao_pobreza: "Declaração de Pobreza",
+  declaracao_pobreza: "Declaração de Insuficiência de Recursos",
   procuracao_glcm: "Procuração GLCM",
   procuracao_polkowski: "Procuração Polkowski",
   termo_lgpd_glcm: "Termo LGPD GLCM",
@@ -110,11 +112,20 @@ export const NOME_ARQUIVO_TIPO: Record<string, string> = {
   contracheques_unificados: "Contracheques Unificados",
 };
 
-/** Rótulo da ação (3º termo) seguindo o comportamento atual da planilha. */
+/** Rótulo da ação (3º termo) para nomeação dos arquivos gerados. */
 export function rotuloAcaoArquivo(tipoAcao: string): string {
-  return tipoAcao === "contribuicao_extraordinaria"
-    ? "IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA"
-    : "IR SOBRE HRA";
+  switch (tipoAcao) {
+    case "contribuicao_extraordinaria":
+      return "IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA";
+    case "supressao_folgas":
+      return "SUPRESSÃO DE FOLGAS";
+    case "horas_extras":
+      return "HORAS EXTRAS";
+    case "tema_324":
+      return "TEMA 324";
+    default:
+      return "IR SOBRE HRA";
+  }
 }
 
 /** Monta "Tipo — Cliente — Ação.ext" para download. */

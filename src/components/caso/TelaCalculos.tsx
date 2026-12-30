@@ -51,15 +51,18 @@ export function TelaCalculos({ caso, onCancel }: { caso: CasoData; onCancel: () 
       .eq("id", caso.id);
     if (updErr) { setGenerating(false); toast.error(updErr.message || "Erro ao salvar"); return; }
     try {
-      await gerarDocumentosNoNavegador(caso, {
-        captador: state.captador.trim(),
-        oab: state.oab.trim(),
-        email_cliente: state.email.trim(),
-        telefone_cliente: state.telefone.trim(),
-        uf_comarca: state.ufComarca.trim(),
-        endereco_uniao: state.enderecoUniao.trim(),
-        valor_causa: valorCausa,
-      });
+      await gerarDocumentosNoNavegador(
+        { ...caso, numero_pasta: pasta },
+        {
+          captador: state.captador.trim(),
+          oab: state.oab.trim(),
+          email_cliente: state.email.trim(),
+          telefone_cliente: state.telefone.trim(),
+          uf_comarca: state.ufComarca.trim(),
+          endereco_uniao: state.enderecoUniao.trim(),
+          valor_causa: valorCausa,
+        },
+      );
       toast.success("Documentos gerados");
     } catch (error) {
       console.error("[gerar-documentos-navegador] Falha:", error);

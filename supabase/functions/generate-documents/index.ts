@@ -102,8 +102,10 @@ function selecionarPecas(tipoAcao: string, escritorios: string[]): PecaSeleciona
     ...(configuracao.natureza === "trabalhista"
       ? [{ templateTipo: "declaracao_pobreza", tipoSaida: "declaracao_pobreza" }]
       : []),
-    // Termo de renúncia existente e já validado: identificador preservado.
-    { templateTipo: "termo_renuncia", tipoSaida: "termo_renuncia" },
+    // Termo de renúncia não entra em Supressão de Folgas [Confinamento].
+    ...(tipoAcao !== "supressao_folgas"
+      ? [{ templateTipo: "termo_renuncia", tipoSaida: "termo_renuncia" }]
+      : []),
   ];
 
   if (escritorios.length === 0 || escritorios.includes("glcm")) {
@@ -127,7 +129,7 @@ const NOME_ARQUIVO_TIPO: Record<string, string> = {
   peticao: "Petição Inicial",
   contrato: "Contrato",
   termo_renuncia: "Termo de Renúncia",
-  declaracao_pobreza: "Declaração de Pobreza",
+  declaracao_pobreza: "Declaração de Insuficiência de Recursos",
   procuracao_glcm: "Procuração GLCM",
   procuracao_polkowski: "Procuração Polkowski",
   termo_lgpd_glcm: "Termo LGPD GLCM",
@@ -138,9 +140,18 @@ const NOME_ARQUIVO_TIPO: Record<string, string> = {
 };
 
 function rotuloAcaoArquivo(tipoAcao: string): string {
-  return tipoAcao === "contribuicao_extraordinaria"
-    ? "IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA"
-    : "IR SOBRE HRA";
+  switch (tipoAcao) {
+    case "contribuicao_extraordinaria":
+      return "IR SOBRE CONTRIBUIÇÃO EXTRAORDINÁRIA";
+    case "supressao_folgas":
+      return "SUPRESSÃO DE FOLGAS";
+    case "horas_extras":
+      return "HORAS EXTRAS";
+    case "tema_324":
+      return "TEMA 324";
+    default:
+      return "IR SOBRE HRA";
+  }
 }
 
 function nomeArquivoGerado(
